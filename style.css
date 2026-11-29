@@ -1868,3 +1868,156 @@ html.tema-pariet .leaflet-tile-pane {
     transition: none !important;
   }
 }
+
+
+/* ===== KARTE / SARAKSTS ===== */
+
+/* Poga kartes (vai saraksta) augšējā labajā stūrī */
+.skats-poga {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;                 /* virs kartes un saraksta */
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: #FAF5FA;
+  border: none;
+  border-radius: 999px;
+  box-shadow: 0 4px 16px rgba(60, 25, 85, 0.2);
+  cursor: pointer;
+  font-family: "DM Sans", sans-serif;
+}
+.skats-poga:focus-visible { outline: 3px solid #cbb8e8; outline-offset: 2px; }
+
+.skats-opcija {
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #3C1955;
+  transition: background 0.15s, color 0.15s;
+}
+.skats-opcija.aktivs {
+  background: #3C1955;
+  color: #FAF5FA;
+}
+
+/* Saraksts aizņem tieši to pašu vietu, kur karte */
+#karte[hidden] { display: none; }
+.sludinajumu-saraksts[hidden] { display: none; }
+
+.sludinajumu-saraksts {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 64px 16px 90px;       /* augšā vieta pogai, apakšā - rezultātu kartītei */
+  background: #F3EAFB;
+}
+
+.saraksta-karte {
+  box-sizing: border-box;
+  max-width: 640px;
+  margin: 0 auto 12px;
+  padding: 14px;
+  background: #FAF5FA;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(60, 25, 85, 0.12);
+}
+.saraksta-karte .popup-apraksts { max-height: none; }   /* sarakstā apraksts rādās pilnībā */
+
+.saraksta-tukss {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 8px;
+  text-align: center;
+  font-size: 16px;
+  color: #6b5a80;
+}
+
+@media (max-width: 700px) {
+  .skats-poga { top: 10px; right: 10px; }
+  .skats-opcija { padding: 6px 13px; font-size: 13px; }
+  .sludinajumu-saraksts { padding: 58px 10px 80px; }
+}
+
+/* ----- Tumšais režīms ----- */
+html[data-theme="dark"] .skats-poga {
+  background: #3C1955;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+html[data-theme="dark"] .skats-opcija { color: #FAF5FA; }
+html[data-theme="dark"] .skats-opcija.aktivs {
+  background: #D2AAF0;
+  color: #3C1955;
+}
+html[data-theme="dark"] .sludinajumu-saraksts { background: #241035; }
+html[data-theme="dark"] .saraksta-karte {
+  background: #3C1955;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+html[data-theme="dark"] .saraksta-tukss { color: #CDB9E6; }
+
+
+/* ===== IZCELTIE SLUDINĀJUMI ===== */
+
+/* Zelta pin'š */
+.pins.pins-zelta {
+  background: linear-gradient(135deg, #FFE066 0%, #F5B800 55%, #D99A00 100%);
+  border-color: #FFF8DC;
+  box-shadow: 0 0 0 1px #B8860B, 0 0 14px 3px rgba(255, 196, 0, 0.75);
+}
+.pins.pins-zelta span { color: #3C1955; }
+
+/* "Pukstēšana": pin'š ir 30% lielāks (scale 1.3) un pulsē starp 1.3 un 1.5 reizēm lielāku.
+   Skaitļus var mainīt zemāk. transform-origin ir pin'a gals, lai tas paliek precīzi vietā. */
+.pins-pulss {
+  width: 36px;
+  height: 36px;
+  transform-origin: 18px 43px;
+  transform: scale(1.3);
+  animation: pins-pulss 1.4s ease-in-out infinite;
+}
+@keyframes pins-pulss {
+  0%, 100% { transform: scale(1.3); }
+  50%      { transform: scale(1.5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pins-pulss { animation: none; }
+}
+
+/* Izceltais sludinājums sarakstā */
+.saraksta-karte-izcelta {
+  border: 2px solid #F5B800;
+  box-shadow: 0 2px 14px rgba(245, 184, 0, 0.35);
+}
+.izcelts-zime {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 3px 10px;
+  background: linear-gradient(135deg, #FFE066, #F5B800);
+  color: #3C1955;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: bold;
+}
+html[data-theme="dark"] .saraksta-karte-izcelta {
+  box-shadow: 0 2px 16px rgba(245, 184, 0, 0.35);
+}
+
+/* Poga "Izcelt" profilā */
+.izcelt-btn {
+  padding: 6px 12px;
+  background: linear-gradient(135deg, #FFE066, #F5B800);
+  color: #3C1955;
+  border: none;
+  border-radius: 8px;
+  font-family: "DM Sans", sans-serif;
+  font-weight: bold;
+  cursor: pointer;
+}
+.izcelt-btn:hover { filter: brightness(0.95); }
+.izcelt-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.izcelts-lidz { color: #8a6200; font-weight: bold; }
+html[data-theme="dark"] .izcelts-lidz { color: #FFD84D; }
