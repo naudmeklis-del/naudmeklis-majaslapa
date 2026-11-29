@@ -116,6 +116,15 @@
   <div class="karte-wrap">
     <div id="karte"></div>
 
+    <!-- Saraksta skats: aizstāj karti tajā pašā vietā, kad uzspiež "Saraksts" -->
+    <div id="sludinajumu-saraksts" class="sludinajumu-saraksts" hidden></div>
+
+    <!-- Poga kartes augšējā labajā stūrī: pārslēdz starp karti un sarakstu -->
+    <button id="btn-skats" type="button" class="skats-poga" title="Pārslēgt uz sarakstu" aria-label="Pārslēgt uz sarakstu">
+      <span class="skats-opcija aktivs" data-skats="karte">Karte</span>
+      <span class="skats-opcija" data-skats="saraksts">Saraksts</span>
+    </button>
+
     <!-- Kartīte kartes apakšējā kreisajā stūrī: "Atrastas haltūras: N" -->
     <div class="rezultatu-karte">
       <span class="rezultatu-ikona">
