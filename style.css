@@ -2039,3 +2039,18 @@ html[data-theme="dark"] #maksajuma-logs a { color: #D9C2F5; }
 html[data-theme="dark"] #maksajuma-logs .maksajuma-check input { accent-color: #D2AAF0; }
 html[data-theme="dark"] #maksajuma-logs #btn-maksajuma-atcelt { background: #2A1140; color: #FAF5FA; }
 html[data-theme="dark"] #maksajuma-logs #btn-maksajuma-atcelt:hover { background: #5E3A7D; }
+
+/* ===== PUBLICĒŠANAS APSTIPRINĀJUMS ===== */
+#haltura-logs, #sevi-logs { max-height: 90dvh; overflow-y: auto; }
+.publicesanas-bridinajums { background: #F3EAFB; color: #3C1955; border-radius: 12px; padding: 14px; font-size: 14px; line-height: 1.5; margin-bottom: 14px; }
+.publicesanas-bridinajums p { margin: 6px 0 0; }
+dialog .publicesanas-check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.5; margin-bottom: 16px; cursor: pointer; }
+dialog .publicesanas-check input { width: 18px; height: 18px; flex: 0 0 18px; padding: 0; margin: 2px 0 0; accent-color: #3C1955; }
+.publicesanas-check a { color: #5b2a9e; font-weight: bold; }
+#btn-saglabat:disabled, #btn-s-saglabat:disabled { opacity: .45; cursor: not-allowed; }
+html[data-theme="dark"] .publicesanas-bridinajums { background: #2A1140; color: #FAF5FA; }
+html[data-theme="dark"] .publicesanas-check a { color: #D9C2F5; }
+html[data-theme="dark"] dialog .publicesanas-check input { accent-color: #D2AAF0; }
+
+#auth-logs { max-height: 90dvh; overflow-y: auto; }
+#auth-logs #btn-register:disabled, #auth-logs #btn-oauth-turpinat:disabled { opacity: .45; cursor: not-allowed; }
