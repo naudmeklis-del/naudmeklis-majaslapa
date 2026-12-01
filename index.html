@@ -358,6 +358,23 @@
   <p id="z-zinojums"></p>
 </dialog>
 
+<!-- Maksājuma apstiprinājums -->
+<dialog id="maksajuma-logs" aria-labelledby="maksajuma-title">
+  <h3 class="authdialog-title" id="maksajuma-title" tabindex="-1" autofocus>Izcel sludinājumu</h3>
+  <div class="maksajuma-kopsavilkums">
+    <strong class="maksajuma-cena">0,99 €</strong>
+    <span>7 dienas · Vienreizējs maksājums</span>
+  </div>
+  <p class="maksajuma-apraksts">Tavs sludinājums kļūs zelta krāsā, kartē būs lielāks un sarakstā tiks rādīts pirms neizceltajiem sludinājumiem.</p>
+  <label class="maksajuma-check"><input type="checkbox" id="maksajuma-noteikumi"><span>Piekrītu <a href="lietosanas-noteikumi.html" target="_blank" rel="noopener">lietošanas noteikumiem</a> un esmu iepazinies ar <a href="privatuma-politika.html" target="_blank" rel="noopener">privātuma politiku</a>.</span></label>
+  <label class="maksajuma-check"><input type="checkbox" id="maksajuma-piekritisana"><span>Pieprasu sākt pakalpojuma sniegšanu nekavējoties un apliecinu, ka pēc pilnīgas pakalpojuma izpildes zaudēšu atteikuma tiesības.</span></label>
+  <div class="dialoga-pogas">
+    <button type="button" id="btn-maksajuma-atcelt">Atcelt</button>
+    <button type="button" id="btn-maksajuma-turpinat" disabled>Maksāt 0,99 €</button>
+  </div>
+  <p class="maksajuma-drosiba">Maksājumu droši apstrādā Stripe</p>
+</dialog>
+
   <!-- Vispirms Leaflet bibliotēka, pēc tam kods -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
