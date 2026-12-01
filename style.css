@@ -2054,3 +2054,47 @@ html[data-theme="dark"] dialog .publicesanas-check input { accent-color: #D2AAF0
 
 #auth-logs { max-height: 90dvh; overflow-y: auto; }
 #auth-logs #btn-register:disabled, #auth-logs #btn-oauth-turpinat:disabled { opacity: .45; cursor: not-allowed; }
+
+
+/* Kartes tālummaiņas pogas */
+.leaflet-control-zoom.leaflet-bar {
+  padding: 4px;
+  border: none;
+  border-radius: 999px;
+  background: #FAF5FA;
+  box-shadow: 0 4px 16px rgba(60, 25, 85, 0.2);
+}
+
+.leaflet-control-zoom.leaflet-bar a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #3C1955;
+  font: 700 24px/1 "DM Sans", sans-serif;
+}
+
+.leaflet-control-zoom.leaflet-bar a + a { margin-top: 2px; }
+.leaflet-control-zoom.leaflet-bar a:hover { background: #EDE2F5; }
+.leaflet-control-zoom.leaflet-bar a:focus-visible {
+  outline: 3px solid #CBB8E8;
+  outline-offset: -3px;
+}
+.leaflet-control-zoom.leaflet-bar a.leaflet-disabled {
+  background: transparent;
+  color: #8A7599;
+}
+
+html[data-theme="dark"] .leaflet-control-zoom.leaflet-bar {
+  background: #3C1955;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+html[data-theme="dark"] .leaflet-control-zoom.leaflet-bar a { color: #FAF5FA; }
+html[data-theme="dark"] .leaflet-control-zoom.leaflet-bar a:hover { background: #4F2B6E; }
+html[data-theme="dark"] .leaflet-control-zoom.leaflet-bar a.leaflet-disabled {
+  background: transparent;
+  color: #AC90C0;
+}
