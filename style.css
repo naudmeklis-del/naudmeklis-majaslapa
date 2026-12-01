@@ -2021,3 +2021,21 @@ html[data-theme="dark"] .saraksta-karte-izcelta {
 .izcelt-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .izcelts-lidz { color: #8a6200; font-weight: bold; }
 html[data-theme="dark"] .izcelts-lidz { color: #FFD84D; }
+
+/* ===== MAKSĀJUMA APSTIPRINĀJUMS ===== */
+#maksajuma-logs { max-height: 90dvh; overflow-y: auto; }
+.maksajuma-kopsavilkums { display: flex; flex-direction: column; gap: 4px; background: #F3EAFB; color: #3C1955; border-radius: 12px; padding: 16px; font-size: 14px; }
+.maksajuma-cena { font-size: 30px; line-height: 1.2; }
+.maksajuma-apraksts { font-size: 14px; line-height: 1.5; margin: 16px 0; }
+#maksajuma-logs .maksajuma-check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.5; margin: 0 0 16px; cursor: pointer; }
+#maksajuma-logs .maksajuma-check input { width: 18px; height: 18px; flex: 0 0 18px; padding: 0; margin: 2px 0 0; accent-color: #3C1955; }
+#maksajuma-logs a { color: #5b2a9e; font-weight: bold; }
+#maksajuma-logs #btn-maksajuma-atcelt { background: #F3EAFB; color: #3C1955; }
+#maksajuma-logs #btn-maksajuma-atcelt:hover { background: #E6D9F5; }
+#maksajuma-logs button:disabled { opacity: .45; cursor: not-allowed; }
+.maksajuma-drosiba { font-size: 12px; text-align: center; margin: 12px 0 0; opacity: .8; }
+html[data-theme="dark"] .maksajuma-kopsavilkums { background: #2A1140; color: #FAF5FA; }
+html[data-theme="dark"] #maksajuma-logs a { color: #D9C2F5; }
+html[data-theme="dark"] #maksajuma-logs .maksajuma-check input { accent-color: #D2AAF0; }
+html[data-theme="dark"] #maksajuma-logs #btn-maksajuma-atcelt { background: #2A1140; color: #FAF5FA; }
+html[data-theme="dark"] #maksajuma-logs #btn-maksajuma-atcelt:hover { background: #5E3A7D; }
