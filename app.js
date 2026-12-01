@@ -441,6 +441,37 @@ function irIzcelts(ieraksts) {
   return !!ieraksts.highlighted_until && new Date(ieraksts.highlighted_until) > new Date();
 }
 
+// Maksājuma logs: abas piekrišanas katru reizi jāatzīmē no jauna.
+function apstiprinatMaksajumu() {
+  var logs = document.getElementById('maksajuma-logs');
+  var noteikumi = document.getElementById('maksajuma-noteikumi');
+  var piekritisana = document.getElementById('maksajuma-piekritisana');
+  var turpinat = document.getElementById('btn-maksajuma-turpinat');
+  var atcelt = document.getElementById('btn-maksajuma-atcelt');
+  if (logs.open) return Promise.resolve(false);
+  noteikumi.checked = false;
+  piekritisana.checked = false;
+  turpinat.disabled = true;
+  logs.returnValue = '';
+  return new Promise(function (resolve) {
+    function atjaunot() { turpinat.disabled = !(noteikumi.checked && piekritisana.checked); }
+    function apstiprinat() { if (noteikumi.checked && piekritisana.checked) logs.close('ok'); }
+    function noraidit() { logs.close('atcelts'); }
+    noteikumi.addEventListener('change', atjaunot);
+    piekritisana.addEventListener('change', atjaunot);
+    turpinat.addEventListener('click', apstiprinat);
+    atcelt.addEventListener('click', noraidit);
+    logs.addEventListener('close', function () {
+      noteikumi.removeEventListener('change', atjaunot);
+      piekritisana.removeEventListener('change', atjaunot);
+      turpinat.removeEventListener('click', apstiprinat);
+      atcelt.removeEventListener('click', noraidit);
+      resolve(logs.returnValue === 'ok' && noteikumi.checked && piekritisana.checked);
+    }, { once: true });
+    logs.showModal();
+  });
+}
+
 // Sāk maksājumu: pasaka Supabase funkcijai, kuru sludinājumu izcelt, un pārvirza uz Stripe maksājuma lapu.
 // Pats sludinājums tiek izcelts tikai pēc tam, kad Stripe ir paziņojis, ka nauda saņemta.
 async function sakumtIzcelsanu(tabula, id, poga) {
@@ -450,16 +481,14 @@ async function sakumtIzcelsanu(tabula, id, poga) {
     return;
   }
 
-  if (!confirm('Izcelt šo sludinājumu uz ' + IZCELSANAS_DIENAS + ' dienām?\n\n' +
-      'Tas kļūs zelta krāsā, kartē būs lielāks, un sarakstā parādīsies pirmais. ' +
-      'Tevi pārvirzīs uz drošu maksājuma lapu.')) return;
+  if (!(await apstiprinatMaksajumu())) return;
 
   var tekstsPirms = poga.textContent;
   poga.disabled = true;
   poga.textContent = 'Uzgaidi...';
 
   try {
-    var r = await sb.functions.invoke('izcelt-maksajums', { body: { table: tabula, id: id } });
+    var r = await sb.functions.invoke('izcelt-maksajums', { body: { table: tabula, id: id, terms_accepted: true, immediate_service_requested: true } });
 
     if (r.error) {
       var kludasTeksts = 'Neizdevās sākt maksājumu. Pamēģini vēlreiz.';
