@@ -867,6 +867,12 @@ function paradiZinojumu(elements, teksts, veids) {
 
 // Parāda vienu no skatiem: 'login', 'register', 'reset' (aizmirsta parole) vai 'newpass' (jauna parole)
 function rutaAuthSkats(skats) {
+  document.getElementById('auth-oauth-skats').hidden = (skats !== 'oauth');
+  if (skats === 'register' || skats === 'oauth') {
+    var pref = skats === 'register' ? 'reg' : 'oauth';
+    document.getElementById(pref + '-noteikumi').checked = false;
+    document.getElementById(pref === 'reg' ? 'btn-register' : 'btn-oauth-turpinat').disabled = true;
+  }
   loginSkats.hidden    = (skats !== 'login');
   registerSkats.hidden = (skats !== 'register');
   resetSkats.hidden    = (skats !== 'reset');
@@ -947,22 +953,32 @@ document.getElementById('login-forma').addEventListener('submit', async function
   authLogs.close();
 });
 // ---------- Pieslēgšanās ar Google un Facebook ----------
+var oauthPakalpojums = 'google';
+['reg', 'oauth'].forEach(function (pref) {
+  var check = document.getElementById(pref + '-noteikumi');
+  var btn = document.getElementById(pref === 'reg' ? 'btn-register' : 'btn-oauth-turpinat');
+  check.addEventListener('change', function () { btn.disabled = !check.checked; });
+});
 document.querySelectorAll('.google-btn, .facebook-btn').forEach(function (poga) {
-  poga.addEventListener('click', async function () {
-    var pakalpojums = poga.classList.contains('facebook-btn') ? 'facebook' : 'google';
-    var vieta = poga.id.indexOf('-reg') !== -1 ? registerZinojums : loginZinojums;
-    var atgriesanasAdrese = window.location.origin + window.location.pathname.replace(/index\.html$/, '');
-    var r;
-    try {
-      r = await sb.auth.signInWithOAuth({
-        provider: pakalpojums,
-        options: { redirectTo: atgriesanasAdrese }
-      });
-    } catch (err) {
-      r = { error: err };
-    }
-    if (r.error) paradiZinojumu(vieta, latviskaKluda(r.error));
+  poga.addEventListener('click', function () {
+    oauthPakalpojums = poga.classList.contains('facebook-btn') ? 'facebook' : 'google';
+    rutaAuthSkats('oauth');
+    paradiZinojumu(document.getElementById('oauth-zinojums'), '');
   });
+});
+document.getElementById('btn-oauth-atpakal').addEventListener('click', function () { rutaAuthSkats('login'); });
+document.getElementById('btn-oauth-turpinat').addEventListener('click', async function () {
+  if (!document.getElementById('oauth-noteikumi').checked) return;
+  var poga = this;
+  poga.disabled = true;
+  var vieta = document.getElementById('oauth-zinojums');
+  try {
+    var r = await sb.auth.signInWithOAuth({provider: oauthPakalpojums, options: {redirectTo: window.location.origin + window.location.pathname.replace(/index\.html$/, '')}});
+    if (r.error) throw r.error;
+  } catch (err) {
+    paradiZinojumu(vieta, latviskaKluda(err));
+    poga.disabled = !document.getElementById('oauth-noteikumi').checked;
+  }
 });
 // ---------- Reģistrācija ----------
 document.getElementById('register-forma').addEventListener('submit', async function (e) {
@@ -975,6 +991,7 @@ document.getElementById('register-forma').addEventListener('submit', async funct
   if (epasts === '')            { paradiZinojumu(registerZinojums, 'Ievadi e-pasta adresi.'); return; }
   if (!epastsIrDerigs(epasts))  { paradiZinojumu(registerZinojums, 'E-pasta adrese nav derīga.'); return; }
   if (parole.length < 6)        { paradiZinojumu(registerZinojums, 'Parolei jābūt vismaz 6 simbolus garai.'); return; }
+  if (!document.getElementById('reg-noteikumi').checked) { paradiZinojumu(registerZinojums, 'Apstiprini lietošanas noteikumus.'); return; }
   if (parole !== parole2)       { paradiZinojumu(registerZinojums, 'Paroles nesakrīt.'); return; }
 
   var poga = document.getElementById('btn-register');
@@ -989,7 +1006,7 @@ document.getElementById('register-forma').addEventListener('submit', async funct
     rezultats = { error: err };
   }
 
-  poga.disabled = false;
+  poga.disabled = !document.getElementById('reg-noteikumi').checked;
   poga.textContent = 'Reģistrēties';
 
   if (rezultats.error) {
@@ -1256,9 +1273,13 @@ karte.on('click', function (e) {
 
   if (pievienosanasVeids === 'sevi') {
     sZinojums.textContent = '';
+    document.getElementById('s-noteikumi').checked = false;
+    document.getElementById('btn-s-saglabat').disabled = true;
     seviLogs.showModal();
   } else {
     hZinojums.textContent = '';
+    document.getElementById('h-noteikumi').checked = false;
+    document.getElementById('btn-saglabat').disabled = true;
     halturaLogs.showModal();
   }
 });
@@ -1268,7 +1289,14 @@ document.getElementById('btn-atcelt').addEventListener('click', function () {
   if (pagaiduPins) karte.removeLayer(pagaiduPins);
 });
 
+document.getElementById('h-noteikumi').addEventListener('change', function () {
+  document.getElementById('btn-saglabat').disabled = !this.checked;
+});
 document.getElementById('btn-saglabat').addEventListener('click', async function () {
+  if (!document.getElementById('h-noteikumi').checked) {
+    hZinojums.textContent = 'Lai publicētu sludinājumu, apstiprini noteikumus.';
+    return;
+  }
   var nosaukums = document.getElementById('h-nosaukums').value.trim();
   var kategorija = document.getElementById('h-kategorija').value;
   var cena = document.getElementById('h-cena').value;
@@ -1332,7 +1360,14 @@ document.getElementById('btn-s-atcelt').addEventListener('click', function () {
   if (pagaiduPins) karte.removeLayer(pagaiduPins);
 });
 
+document.getElementById('s-noteikumi').addEventListener('change', function () {
+  document.getElementById('btn-s-saglabat').disabled = !this.checked;
+});
 document.getElementById('btn-s-saglabat').addEventListener('click', async function () {
+  if (!document.getElementById('s-noteikumi').checked) {
+    sZinojums.textContent = 'Lai publicētu sludinājumu, apstiprini noteikumus.';
+    return;
+  }
   var vards = document.getElementById('s-vards').value.trim();
   var uzvards = document.getElementById('s-uzvards').value.trim();
   var kontakti = document.getElementById('s-kontakti').value.trim();
