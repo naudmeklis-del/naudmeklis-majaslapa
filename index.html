@@ -189,13 +189,25 @@
         <label for="reg-parole2">Atkārto paroli</label>
         <input type="password" id="reg-parole2" autocomplete="new-password" placeholder="Ieraksti paroli vēlreiz">
       </div>
+      <div class="publicesanas-bridinajums"><strong>ⓘ Pirms konta izveides</strong><p>Naudmeklis paredzēts personām no 16 gadu vecuma. Ja esi jaunāks par 18 gadiem, nepieciešama likumiskā pārstāvja atļauja.</p></div>
+<label class="publicesanas-check"><input type="checkbox" id="reg-noteikumi" required><span>Apliecinu, ka esmu sasniedzis 16 gadu vecumu, piekrītu <a href="lietosanas-noteikumi.html" target="_blank" rel="noopener">lietošanas noteikumiem</a> un esmu iepazinies ar <a href="privatuma-politika.html" target="_blank" rel="noopener">privātuma politiku</a>. Ja esmu jaunāks par 18 gadiem, man ir likumiskā pārstāvja atļauja.</span></label>
       <p class="auth-zinojums" id="reg-zinojums" role="alert"></p>
-      <button type="submit" class="btn-register auth-submit" id="btn-register">Reģistrēties</button>
+      <button type="submit" class="btn-register auth-submit" id="btn-register" disabled>Reģistrēties</button>
     </form>
     <p class="auth-parslegt">
       Jau ir konts?
       <button type="button" class="auth-saite" id="btn-uz-pieslegsanos">Pieslēgties</button>
     </p>
+  </section>
+
+  <section id="auth-oauth-skats" hidden>
+    <h3 class="authdialog-title">Turpināt ar Google</h3>
+    <p class="auth-paskaidrojums">Ja tev vēl nav konta, turpinot tas tiks izveidots.</p>
+    <div class="publicesanas-bridinajums"><strong>ⓘ Pirms konta izveides</strong><p>Naudmeklis paredzēts personām no 16 gadu vecuma. Ja esi jaunāks par 18 gadiem, nepieciešama likumiskā pārstāvja atļauja.</p></div>
+<label class="publicesanas-check"><input type="checkbox" id="oauth-noteikumi" required><span>Apliecinu, ka esmu sasniedzis 16 gadu vecumu, piekrītu <a href="lietosanas-noteikumi.html" target="_blank" rel="noopener">lietošanas noteikumiem</a> un esmu iepazinies ar <a href="privatuma-politika.html" target="_blank" rel="noopener">privātuma politiku</a>. Ja esmu jaunāks par 18 gadiem, man ir likumiskā pārstāvja atļauja.</span></label>
+    <p class="auth-zinojums" id="oauth-zinojums" role="alert"></p>
+    <button type="button" class="btn-login auth-submit" id="btn-oauth-turpinat" disabled>Turpināt</button>
+    <p class="auth-parslegt"><button type="button" class="auth-saite" id="btn-oauth-atpakal">Atpakaļ</button></p>
   </section>
 
   <!-- 3. skats: PAROLES ATJAUNOŠANA (parādās, kad uzspiež "Aizmirsi paroli?") -->
@@ -267,8 +279,16 @@
 
 <textarea id="h-apraksts" placeholder="Apraksts (kas jādara, kad, kur tieši)" maxlength="500" rows="4" style="width: 100%;"></textarea><br><br>
 
-<div class="dialoga-pogas">
-    <button id="btn-saglabat">Saglabāt</button>
+<div class="publicesanas-bridinajums">
+    <strong>ⓘ Pirms publicēšanas</strong>
+    <p>Sludinājuma saturs un izvēlētā vieta būs publiski redzami. Kontaktinformācija būs pieejama pieslēgtiem lietotājiem. Nepublicē svešus personas datus bez tiesiska pamata. Ja esi jaunāks par 18 gadiem, nenorādi mājas adresi un ievēro nepilngadīgo nodarbinātības ierobežojumus.</p>
+  </div>
+  <label class="publicesanas-check">
+    <input type="checkbox" id="h-noteikumi" required>
+    <span>Apliecinu, ka esmu sasniedzis 16 gadu vecumu, piekrītu <a href="lietosanas-noteikumi.html" target="_blank" rel="noopener">lietošanas noteikumiem</a>, esmu iepazinies ar <a href="privatuma-politika.html" target="_blank" rel="noopener">privātuma politiku</a> un atbildu par sava sludinājuma saturu. Ja esmu jaunāks par 18 gadiem, man ir likumiskā pārstāvja atļauja.</span>
+  </label>
+  <div class="dialoga-pogas">
+    <button id="btn-saglabat" disabled>Publicēt</button>
     <button id="btn-atcelt">Atcelt</button>
   </div>
   <p id="h-zinojums"></p>
@@ -283,8 +303,16 @@
   <textarea id="s-apraksts" placeholder="Apraksts (kādu darbu meklē, kad vari strādāt, ko proti)" maxlength="500" rows="4" style="width: 100%;"></textarea><br>
   <small class="sevi-padoms">Kontaktinformācija: tālrunis vai e-pasts. Kartē izvēlies aptuvenu vietu (piem., savu rajonu), nevis precīzu mājas adresi.</small><br><br>
 
+  <div class="publicesanas-bridinajums">
+    <strong>ⓘ Pirms publicēšanas</strong>
+    <p>Sludinājuma saturs un izvēlētā vieta būs publiski redzami. Kontaktinformācija būs pieejama pieslēgtiem lietotājiem. Nepublicē svešus personas datus bez tiesiska pamata. Ja esi jaunāks par 18 gadiem, nenorādi mājas adresi un ievēro nepilngadīgo nodarbinātības ierobežojumus.</p>
+  </div>
+  <label class="publicesanas-check">
+    <input type="checkbox" id="s-noteikumi" required>
+    <span>Apliecinu, ka esmu sasniedzis 16 gadu vecumu, piekrītu <a href="lietosanas-noteikumi.html" target="_blank" rel="noopener">lietošanas noteikumiem</a>, esmu iepazinies ar <a href="privatuma-politika.html" target="_blank" rel="noopener">privātuma politiku</a> un atbildu par sava sludinājuma saturu. Ja esmu jaunāks par 18 gadiem, man ir likumiskā pārstāvja atļauja.</span>
+  </label>
   <div class="dialoga-pogas">
-    <button id="btn-s-saglabat">Saglabāt</button>
+    <button id="btn-s-saglabat" disabled>Publicēt</button>
     <button id="btn-s-atcelt">Atcelt</button>
   </div>
   <p id="s-zinojums"></p>
@@ -366,7 +394,7 @@
     <span>7 dienas · Vienreizējs maksājums</span>
   </div>
   <p class="maksajuma-apraksts">Tavs sludinājums kļūs zelta krāsā, kartē būs lielāks un sarakstā tiks rādīts pirms neizceltajiem sludinājumiem.</p>
-  <label class="maksajuma-check"><input type="checkbox" id="maksajuma-noteikumi"><span>Piekrītu <a href="lietosanas-noteikumi.html" target="_blank" rel="noopener">lietošanas noteikumiem</a> un esmu iepazinies ar <a href="privatuma-politika.html" target="_blank" rel="noopener">privātuma politiku</a>.</span></label>
+  <label class="maksajuma-check"><input type="checkbox" id="maksajuma-noteikumi"><span>Apliecinu, ka esmu tiesīgs veikt šo pirkumu (ja esmu jaunāks par 18 gadiem, ar likumiskā pārstāvja atļauju). Piekrītu <a href="lietosanas-noteikumi.html" target="_blank" rel="noopener">lietošanas noteikumiem</a> un esmu iepazinies ar <a href="privatuma-politika.html" target="_blank" rel="noopener">privātuma politiku</a>.</span></label>
   <label class="maksajuma-check"><input type="checkbox" id="maksajuma-piekritisana"><span>Pieprasu sākt pakalpojuma sniegšanu nekavējoties un apliecinu, ka pēc pilnīgas pakalpojuma izpildes zaudēšu atteikuma tiesības.</span></label>
   <div class="dialoga-pogas">
     <button type="button" id="btn-maksajuma-atcelt">Atcelt</button>
