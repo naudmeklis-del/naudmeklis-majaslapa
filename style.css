@@ -2059,6 +2059,7 @@ html[data-theme="dark"] dialog .publicesanas-check input { accent-color: #D2AAF0
 /* Kartes tālummaiņas pogas */
 .leaflet-control-zoom.leaflet-bar {
   padding: 4px;
+  overflow: hidden;
   border: none;
   border-radius: 999px;
   background: #FAF5FA;
@@ -2071,12 +2072,16 @@ html[data-theme="dark"] dialog .publicesanas-check input { accent-color: #D2AAF0
   width: 44px;
   height: 44px;
   border: none;
-  border-radius: 50%;
+
   background: transparent;
   color: #3C1955;
   font: 700 24px/1 "DM Sans", sans-serif;
 }
 
+.leaflet-container .leaflet-control-zoom.leaflet-bar a:first-child,
+.leaflet-container .leaflet-control-zoom.leaflet-bar a:last-child {
+  border-radius: 50%;
+}
 .leaflet-control-zoom.leaflet-bar a + a { margin-top: 2px; }
 .leaflet-control-zoom.leaflet-bar a:hover { background: #EDE2F5; }
 .leaflet-control-zoom.leaflet-bar a:focus-visible {
