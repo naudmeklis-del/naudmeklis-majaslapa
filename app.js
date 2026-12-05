@@ -1190,11 +1190,11 @@ sb.auth.onAuthStateChange(function (notikums, sesija) {
 
 // ========== 6. HALTŪRAS PIEVIENOŠANA ==========
 
-// Cik aktīvus sludinājumus vienlaikus drīkst turēt viens lietotājs.
-// (Tas pats skaitlis jānorāda arī Supabase SQL trigerī!)
-var MAKS_SLUDINAJUMI = 2;
-var LIMITA_TEKSTS = 'Vari pievienot ne vairāk kā ' + MAKS_SLUDINAJUMI +
-  ' sludinājumus vienlaikus. Izdzēs kādu no esošajiem sadaļā "Mans profils".';
+var SEVI_LIMITA_TEKSTS = 'Tev jau ir sludinājums par sevi. To vari rediģēt vai dzēst sadaļā “Mans profils”.';
+
+function saskaititSludinajumus(tabula, lietotajaId) {
+  return sb.from(tabula).select('id', { count: 'exact', head: true }).eq('user_id', lietotajaId);
+}
 
 // Īss paziņojums ekrāna vidū, kas pēc brīža pats pazūd
 function paradiPazinojumu(teksts, ms) {
@@ -1256,15 +1256,16 @@ async function saktPievienosanu(veids) {
     return;
   }
 
-  // Pārbauda, vai lietotājam jau nav pieļaujamais sludinājumu skaits (katrai tabulai atsevišķi)
-  var tabula = (veids === 'sevi') ? 'seekers' : 'gigs';
-  var skaits = await sb.from(tabula)
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', sesija.data.session.user.id);
-
-  if (!skaits.error && skaits.count >= MAKS_SLUDINAJUMI) {
-    paradiPazinojumu(LIMITA_TEKSTS, 4000);
-    return;
+  if (veids === 'sevi') {
+    var skaits = await saskaititSludinajumus('seekers', sesija.data.session.user.id);
+    if (skaits.error || skaits.count == null) {
+      paradiPazinojumu('Neizdevās pārbaudīt tavus sludinājumus. Mēģini vēlreiz.', 4000);
+      return;
+    }
+    if (skaits.count >= 1) {
+      paradiPazinojumu(SEVI_LIMITA_TEKSTS, 4000);
+      return;
+    }
   }
 
   pievienosanasVeids = veids;
@@ -1343,13 +1344,6 @@ document.getElementById('btn-saglabat').addEventListener('click', async function
   });
 
   if (rezultats.error) {
-    // Datubāzes limits (P0001): aizveram logu un parādām paziņojumu ekrāna vidū
-    if (rezultats.error.code === 'P0001') {
-      if (pagaiduPins) karte.removeLayer(pagaiduPins);
-      halturaLogs.close();
-      paradiPazinojumu(LIMITA_TEKSTS, 4000);
-      return;
-    }
     hZinojums.textContent = latviskaKluda(rezultats.error);
     return;
   }
@@ -1372,8 +1366,9 @@ document.getElementById('btn-s-atcelt').addEventListener('click', function () {
   if (pagaiduPins) karte.removeLayer(pagaiduPins);
 });
 
+var publiceSevi = false;
 document.getElementById('s-noteikumi').addEventListener('change', function () {
-  document.getElementById('btn-s-saglabat').disabled = !this.checked;
+  document.getElementById('btn-s-saglabat').disabled = publiceSevi || !this.checked;
 });
 document.getElementById('btn-s-saglabat').addEventListener('click', async function () {
   if (!document.getElementById('s-noteikumi').checked) {
@@ -1402,40 +1397,63 @@ document.getElementById('btn-s-saglabat').addEventListener('click', async functi
     return;
   }
 
-  var sesija = await sb.auth.getSession();
-  var lietotajs = sesija.data.session.user;
-
-  var rezultats = await sb.from('seekers').insert({
-    first_name: vards,
-    last_name: uzvards === '' ? null : uzvards,
-    contact: kontakti,
-    description: apraksts,
-    lat: izveletaVieta.lat,
-    lon: izveletaVieta.lng,
-    user_id: lietotajs.id
-  });
-
-  if (rezultats.error) {
-    // Datubāzes limits (P0001): aizveram logu un parādām paziņojumu ekrāna vidū
-    if (rezultats.error.code === 'P0001') {
-      if (pagaiduPins) karte.removeLayer(pagaiduPins);
-      seviLogs.close();
-      paradiPazinojumu(LIMITA_TEKSTS, 4000);
+  if (publiceSevi) return;
+  publiceSevi = true;
+  this.disabled = true;
+  try {
+    var sesija = await sb.auth.getSession();
+    if (!sesija.data.session) {
+      sZinojums.textContent = 'Lai publicētu sludinājumu, pieslēdzies vēlreiz.';
       return;
     }
-    sZinojums.textContent = latviskaKluda(rezultats.error);
-    return;
+    var lietotajs = sesija.data.session.user;
+    var skaits = await saskaititSludinajumus('seekers', lietotajs.id);
+    if (skaits.error || skaits.count == null) {
+      sZinojums.textContent = 'Neizdevās pārbaudīt tavus sludinājumus. Mēģini vēlreiz.';
+      return;
+    }
+    if (skaits.count >= 1) {
+      sZinojums.textContent = SEVI_LIMITA_TEKSTS;
+      return;
+    }
+
+    var rezultats = await sb.from('seekers').insert({
+      first_name: vards,
+      last_name: uzvards === '' ? null : uzvards,
+      contact: kontakti,
+      description: apraksts,
+      lat: izveletaVieta.lat,
+      lon: izveletaVieta.lng,
+      user_id: lietotajs.id
+    });
+
+    if (rezultats.error) {
+      // Datubāzes limits (P0001): aizveram logu un parādām paziņojumu ekrāna vidū
+      if (rezultats.error.code === 'P0001') {
+        if (pagaiduPins) karte.removeLayer(pagaiduPins);
+        seviLogs.close();
+        paradiPazinojumu(SEVI_LIMITA_TEKSTS, 4000);
+        return;
+      }
+      sZinojums.textContent = latviskaKluda(rezultats.error);
+      return;
+    }
+
+    if (pagaiduPins) karte.removeLayer(pagaiduPins);
+    ieladetPinus();   // pārlādē visus pin'us no datubāzes
+
+    document.getElementById('s-vards').value = '';
+    document.getElementById('s-uzvards').value = '';
+    document.getElementById('s-kontakti').value = '';
+    document.getElementById('s-apraksts').value = '';
+    seviLogs.close();
+    paradiPazinojumu('✓ Sludinājums veiksmīgi pievienots!');
+  } catch (kluda) {
+    sZinojums.textContent = latviskaKluda(kluda);
+  } finally {
+    publiceSevi = false;
+    this.disabled = !document.getElementById('s-noteikumi').checked;
   }
-
-  if (pagaiduPins) karte.removeLayer(pagaiduPins);
-  ieladetPinus();   // pārlādē visus pin'us no datubāzes
-
-  document.getElementById('s-vards').value = '';
-  document.getElementById('s-uzvards').value = '';
-  document.getElementById('s-kontakti').value = '';
-  document.getElementById('s-apraksts').value = '';
-  seviLogs.close();
-  paradiPazinojumu('✓ Sludinājums veiksmīgi pievienots!');
 });
 
 
