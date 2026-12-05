@@ -766,6 +766,7 @@ function rodiSkatu(skats) {
   sarakstaVieta.hidden = !irSaraksts;
 
   if (irSaraksts) {
+    if (gaidaKlikski) beigtVietasIzveli();
     karte.closePopup();
     atjaunotSarakstu();
     sarakstaVieta.scrollTop = 0;
@@ -1216,6 +1217,18 @@ function paradiPazinojumu(teksts, ms) {
 var halturaLogs = document.getElementById('haltura-logs');
 var hZinojums = document.getElementById('h-zinojums');
 var gaidaKlikski = false;
+var vietasNorade = document.getElementById('vietas-norade');
+var atceltVietu = document.getElementById('atcelt-vietas-izveli');
+
+function beigtVietasIzveli() {
+  gaidaKlikski = false;
+  if (vietasNorade) vietasNorade.hidden = true;
+}
+
+if (atceltVietu) atceltVietu.addEventListener('click', function () {
+  beigtVietasIzveli();
+  document.getElementById('btn-pievienot').focus();
+});
 var izveletaVieta = null;
 var pagaiduPins = null;
 
@@ -1233,6 +1246,7 @@ document.getElementById('btn-pievienot').addEventListener('click', async functio
     return;
   }
 
+  beigtVietasIzveli();
   izveleLogs.showModal();
 });
 
@@ -1271,14 +1285,18 @@ async function saktPievienosanu(veids) {
   pievienosanasVeids = veids;
   gaidaKlikski = true;
   if (esosaisSkats !== 'karte') rodiSkatu('karte');   // klikšķis jāizdara kartē
-  alert(veids === 'sevi'
-    ? 'Uzklikšķini kartē aptuvenā vietā, kur vēlies, lai tevi atrod.'
-    : 'Uzklikšķini kartē vietā, kur ir haltūra.');
+  var norade = veids === 'sevi'
+    ? 'Izvēlies kartē aptuvenu vietu, kur vēlies, lai tevi atrod.'
+    : 'Izvēlies kartē vietu, kur jāveic darbs.';
+  if (!vietasNorade) { alert(norade); return; } // Iepriekš kešotai lapas versijai.
+  document.getElementById('vietas-norades-teksts').textContent = norade;
+  vietasNorade.hidden = false;
+  atceltVietu.focus({ preventScroll: true });
 }
 
 karte.on('click', function (e) {
   if (!gaidaKlikski) return;
-  gaidaKlikski = false;
+  beigtVietasIzveli();
   izveletaVieta = e.latlng;
 
   if (pagaiduPins) karte.removeLayer(pagaiduPins);
