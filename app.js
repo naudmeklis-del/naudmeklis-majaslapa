@@ -197,14 +197,14 @@ function attalumaTeksts(platums, garums) {
 }
 
 // Zvaigznīte (favorīts). Poga pati atjauno savu izskatu pēc funkcijas atjaunot()
-function izveidotZvaigzni(gigId) {
+function izveidotZvaigzni(id, veids = 'haltura') {
   var btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'zvaigzne-btn';
   btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
 
   btn.atjaunot = function () {
-    var ir = manaFavoriti.has(gigId);
+    var ir = manaFavoriti.has(veids + ':' + id);
     btn.classList.toggle('aktivs', ir);
     btn.title = ir ? 'Noņemt no favorītiem' : 'Pievienot favorītiem';
     btn.setAttribute('aria-pressed', ir ? 'true' : 'false');
@@ -213,8 +213,13 @@ function izveidotZvaigzni(gigId) {
 
   btn.addEventListener('click', async function (e) {
     e.stopPropagation();   // lai klikšķis neatver kartīti (favorītu sarakstā)
-    await pargretFavoritu(gigId);
-    btn.atjaunot();
+    btn.disabled = true;
+    try {
+      await pargretFavoritu(id, veids);
+      btn.atjaunot();
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   return btn;
@@ -332,7 +337,7 @@ function pievienotPinu(h) {
     .addTo(pinuSlanis)
     .bindPopup(kartite.sakne, { minWidth: 240, maxWidth: 320, className: 'sludinajuma-popup' });
 
-  pinuMarkeri[h.id] = pins;
+  pinuMarkeri['haltura:' + h.id] = pins;
 
   // Kad logs atveras: atjauno attālumu un zvaigznītes stāvokli
   pins.on('popupopen', function () {
@@ -342,8 +347,8 @@ function pievienotPinu(h) {
 }
 
 
-// Darba meklētāja kartīte (bez zvaigznītes: favorīti darbojas tikai haltūrām)
-function izveidotMeklejaKartiti(m) {
+// Darba meklētāja kartīte kartē, sarakstā un favorītos
+function izveidotMeklejaKartiti(m, raditZinosanu = true) {
   var sakne = document.createElement('div');
   sakne.className = 'popup-karte';
 
@@ -351,7 +356,11 @@ function izveidotMeklejaKartiti(m) {
   var virsraksts = document.createElement('div');
   virsraksts.className = 'popup-nosaukums';
   virsraksts.textContent = m.first_name + (m.last_name ? ' ' + m.last_name : '');
-  sakne.appendChild(virsraksts);
+  var galva = document.createElement('div');
+  galva.className = 'popup-galva';
+  var zvaigzne = izveidotZvaigzni(m.id, 'meklejs');
+  galva.append(virsraksts, zvaigzne);
+  sakne.appendChild(galva);
 
   // 2. Violetā zīmīte
   var zime = document.createElement('div');
@@ -397,11 +406,12 @@ function izveidotMeklejaKartiti(m) {
   btnZinot.addEventListener('click', function () {
     atvertZinosanu(m.id, 'meklejs');
   });
-  apaksa.appendChild(btnZinot);
+  if (raditZinosanu) apaksa.appendChild(btnZinot);
   sakne.appendChild(apaksa);
 
   return {
     sakne: sakne,
+    zvaigzne: zvaigzne,
     atjaunotAttalumu: function () {
       var t = attalumaTeksts(m.lat, m.lon);
       attalumaRinda.querySelector('.popup-attalums').textContent = t;
@@ -424,8 +434,10 @@ function pievienotMeklejaPinu(m) {
     .addTo(pinuSlanis)
     .bindPopup(kartite.sakne, { minWidth: 240, maxWidth: 320, className: 'sludinajuma-popup' });
 
+  pinuMarkeri['meklejs:' + m.id] = pins;
   pins.on('popupopen', function () {
     kartite.atjaunotAttalumu();
+    kartite.zvaigzne.atjaunot();
   });
 }
 
@@ -435,7 +447,6 @@ function pievienotMeklejaPinu(m) {
 // Cik dienas sludinājums paliek izcelts. Šim skaitlim jābūt tādam pašam kā DIENAS
 // Supabase funkcijā "izcelt-maksajums" (šeit tas tiek izmantots tikai tekstam).
 var IZCELSANAS_DIENAS = 7;
-var IZCELSANAS_CENA = document.querySelector('#maksajuma-logs .maksajuma-cena').textContent.trim();
 
 // Vai sludinājums šobrīd ir izcelts? (highlighted_until ir datums, līdz kuram tas ir izcelts)
 function irIzcelts(ieraksts) {
@@ -443,34 +454,13 @@ function irIzcelts(ieraksts) {
 }
 
 // Maksājuma logs: abas piekrišanas katru reizi jāatzīmē no jauna.
-function apstiprinatMaksajumu(opcijas) {
+function apstiprinatMaksajumu() {
   var logs = document.getElementById('maksajuma-logs');
   var noteikumi = document.getElementById('maksajuma-noteikumi');
   var piekritisana = document.getElementById('maksajuma-piekritisana');
   var turpinat = document.getElementById('btn-maksajuma-turpinat');
   var atcelt = document.getElementById('btn-maksajuma-atcelt');
   if (logs.open) return Promise.resolve(false);
-
-  // Logā rādāmie teksti. Ja opcijas nav norādītas, paliek tādi, kādi ir HTML failā (izcelšana).
-  var elVirsraksts = document.getElementById('maksajuma-title');
-  var elCena = logs.querySelector('.maksajuma-cena');
-  var elIlgums = logs.querySelector('.maksajuma-kopsavilkums span');
-  var elApraksts = logs.querySelector('.maksajuma-apraksts');
-  if (!apstiprinatMaksajumu.noklusejums) {
-    apstiprinatMaksajumu.noklusejums = {
-      virsraksts: elVirsraksts.textContent,
-      cena: elCena.textContent,
-      ilgums: elIlgums.textContent,
-      apraksts: elApraksts.textContent
-    };
-  }
-  var teksti = opcijas || apstiprinatMaksajumu.noklusejums;
-  elVirsraksts.textContent = teksti.virsraksts;
-  elCena.textContent = teksti.cena;
-  elIlgums.textContent = teksti.ilgums;
-  elApraksts.textContent = teksti.apraksts;
-  turpinat.textContent = 'Maksāt ' + teksti.cena;
-
   noteikumi.checked = false;
   piekritisana.checked = false;
   turpinat.disabled = true;
@@ -505,7 +495,7 @@ async function sakumtIzcelsanu(tabula, id, poga) {
 
   if (!(await apstiprinatMaksajumu())) return;
 
-  var pogasSaturs = Array.from(poga.childNodes);
+  var tekstsPirms = poga.textContent;
   poga.disabled = true;
   poga.textContent = 'Uzgaidi...';
 
@@ -526,7 +516,7 @@ async function sakumtIzcelsanu(tabula, id, poga) {
   } catch (e) {
     alert(e.message);
     poga.disabled = false;
-    poga.replaceChildren(...pogasSaturs);
+    poga.textContent = tekstsPirms;
   }
 }
 
@@ -538,14 +528,7 @@ function izveidotIzceltPogu(tabula, ieraksts) {
   poga.type = 'button';
   poga.className = 'izcelt-btn';
   var izcelts = irIzcelts(ieraksts);
-  var simbols = document.createElement('span');
-  simbols.setAttribute('aria-hidden', 'true');
-  simbols.textContent = '✦';
-  var cena = document.createElement('strong');
-  cena.className = 'profila-izcelsanas-cena';
-  cena.textContent = IZCELSANAS_CENA;
-  var darbiba = izcelts ? 'Pagarināt' : 'Izcelt';
-  poga.append(simbols, ' ' + darbiba + ' uz ' + IZCELSANAS_DIENAS + ' dienām ', cena);
+  poga.textContent = izcelts ? '★ Pagarināt' : '★ Izcelt';
   poga.title = 'Izcelt uz ' + IZCELSANAS_DIENAS + ' dienām: sludinājums kļūst zelta krāsā un sarakstā parādās pirmais';
   if (ieraksts.hidden) {
     poga.disabled = true;   // paslēptus sludinājumus izcelt nevar
@@ -563,78 +546,6 @@ function izveidotIzceltPogu(tabula, ieraksts) {
     kaste.appendChild(zime);
   }
   return kaste;
-}
-
-
-// ========== HALTŪRAS IEVIETOŠANAS MAKSA ==========
-// Haltūras sludinājuma ievietošana maksā 0,50 €. Darba meklētāju sludinājumi ("Pievienot sevi") ir bezmaksas.
-// Jauns haltūras sludinājums vispirms tiek saglabāts kā melnraksts (kartē neredzams), un tiek publicēts
-// tikai pēc tam, kad Stripe ir paziņojis, ka nauda saņemta.
-
-// Šeit cena ir tikai tekstam. Īstā cena ir Supabase funkcijā "ievietosana-maksajums" (CENA_CENTOS).
-var IEVIETOSANAS_CENA = '0,50 €';
-
-// Atver maksājuma logu un pārvirza uz Stripe maksājuma lapu.
-// Atgriež true, ja lietotājs tika pārvirzīts uz maksājumu (citādi sludinājums paliek melnraksts).
-async function sakumtIevietosanasMaksu(id, poga) {
-  var sesija = await sb.auth.getSession();
-  if (!sesija.data.session) {
-    atvertAuth('login', 'Lai publicētu sludinājumu, jāpieslēdzas.');
-    return false;
-  }
-
-  var piekrita = await apstiprinatMaksajumu({
-    virsraksts: 'Publicē sludinājumu',
-    cena: IEVIETOSANAS_CENA,
-    ilgums: 'Vienreizējs maksājums par vienu sludinājumu',
-    apraksts: 'Pēc apmaksas tavs sludinājums tiks publicēts kartē un būs redzams līdz derīguma termiņa beigām ' +
-      '(to redzēsi sadaļā "Mans profils").'
-  });
-  if (!piekrita) return false;
-
-  var tekstsPirms = poga ? poga.textContent : '';
-  if (poga) {
-    poga.disabled = true;
-    poga.textContent = 'Uzgaidi...';
-  }
-
-  try {
-    var r = await sb.functions.invoke('ievietosana-maksajums', {
-      body: { id: id, terms_accepted: true, immediate_service_requested: true }
-    });
-
-    if (r.error) {
-      var kludasTeksts = 'Neizdevās sākt maksājumu. Pamēģini vēlreiz.';
-      try {
-        var j = await r.error.context.json();
-        if (j && j.error) kludasTeksts = j.error;
-      } catch (e) { /* atstājam vispārīgo tekstu */ }
-      throw new Error(kludasTeksts);
-    }
-    if (!r.data || !r.data.url) throw new Error('Neizdevās sākt maksājumu. Pamēģini vēlreiz.');
-
-    window.location.href = r.data.url;   // uz Stripe maksājuma lapu
-    return true;
-  } catch (e) {
-    alert(e.message);
-    if (poga) {
-      poga.disabled = false;
-      poga.textContent = tekstsPirms;
-    }
-    return false;
-  }
-}
-
-// Poga profilā pie melnraksta, kas gaida apmaksu
-function izveidotApmaksasPogu(h) {
-  var poga = document.createElement('button');
-  poga.type = 'button';
-  poga.className = 'izcelt-btn';
-  poga.textContent = 'Apmaksāt un publicēt (' + IEVIETOSANAS_CENA + ')';
-  poga.addEventListener('click', function () {
-    sakumtIevietosanasMaksu(h.id, poga);
-  });
-  return poga;
 }
 
 
@@ -1282,12 +1193,6 @@ sb.auth.onAuthStateChange(function (notikums, sesija) {
 // Cik aktīvus sludinājumus vienlaikus drīkst turēt viens lietotājs.
 // (Tas pats skaitlis jānorāda arī Supabase SQL trigerī!)
 var MAKS_SLUDINAJUMI = 2;
-var SEVI_LIMITA_TEKSTS = 'Tev jau ir sludinājums par sevi. To vari rediģēt vai dzēst sadaļā “Mans profils”.';
-
-function saskaititSludinajumus(tabula, lietotajaId) {
-  return sb.from(tabula).select('id', { count: 'exact', head: true }).eq('user_id', lietotajaId);
-}
-
 var LIMITA_TEKSTS = 'Vari pievienot ne vairāk kā ' + MAKS_SLUDINAJUMI +
   ' sludinājumus vienlaikus. Izdzēs kādu no esošajiem sadaļā "Mans profils".';
 
@@ -1353,13 +1258,12 @@ async function saktPievienosanu(veids) {
 
   // Pārbauda, vai lietotājam jau nav pieļaujamais sludinājumu skaits (katrai tabulai atsevišķi)
   var tabula = (veids === 'sevi') ? 'seekers' : 'gigs';
-  var skaits = await saskaititSludinajumus(tabula, sesija.data.session.user.id);
-  if (veids === 'sevi' && (skaits.error || skaits.count == null)) {
-    paradiPazinojumu('Neizdevās pārbaudīt tavus sludinājumus. Mēģini vēlreiz.', 4000);
-    return;
-  }
-  if (!skaits.error && skaits.count >= (veids === 'sevi' ? 1 : MAKS_SLUDINAJUMI)) {
-    paradiPazinojumu(veids === 'sevi' ? SEVI_LIMITA_TEKSTS : LIMITA_TEKSTS, 4000);
+  var skaits = await sb.from(tabula)
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', sesija.data.session.user.id);
+
+  if (!skaits.error && skaits.count >= MAKS_SLUDINAJUMI) {
+    paradiPazinojumu(LIMITA_TEKSTS, 4000);
     return;
   }
 
@@ -1436,7 +1340,7 @@ document.getElementById('btn-saglabat').addEventListener('click', async function
     lat: izveletaVieta.lat,
     lon: izveletaVieta.lng,
     user_id: lietotajs.id
-  }).select('id').single();   // saņemam jaunā sludinājuma id, lai varētu sākt maksājumu
+  });
 
   if (rezultats.error) {
     // Datubāzes limits (P0001): aizveram logu un parādām paziņojumu ekrāna vidū
@@ -1458,17 +1362,7 @@ document.getElementById('btn-saglabat').addEventListener('click', async function
   document.getElementById('h-kontakti').value = '';
   document.getElementById('h-apraksts').value = '';
   halturaLogs.close();
-
-  // Haltūras sludinājums ir melnraksts, līdz tiek samaksāts: atver maksājuma logu
-  var jaunaisId = rezultats.data && rezultats.data.id;
-  if (!jaunaisId) {
-    paradiPazinojumu('Sludinājums saglabāts. Apmaksā to sadaļā "Mans profils", lai to publicētu.', 6000);
-    return;
-  }
-  var pariets = await sakumtIevietosanasMaksu(jaunaisId, null);
-  if (!pariets) {
-    paradiPazinojumu('Sludinājums saglabāts kā melnraksts. Apmaksā to sadaļā "Mans profils", lai to publicētu.', 6000);
-  }
+  paradiPazinojumu('✓ Sludinājums veiksmīgi pievienots!');
 });
 
 
@@ -1478,9 +1372,8 @@ document.getElementById('btn-s-atcelt').addEventListener('click', function () {
   if (pagaiduPins) karte.removeLayer(pagaiduPins);
 });
 
-var publiceSevi = false;
 document.getElementById('s-noteikumi').addEventListener('change', function () {
-  document.getElementById('btn-s-saglabat').disabled = publiceSevi || !this.checked;
+  document.getElementById('btn-s-saglabat').disabled = !this.checked;
 });
 document.getElementById('btn-s-saglabat').addEventListener('click', async function () {
   if (!document.getElementById('s-noteikumi').checked) {
@@ -1509,63 +1402,40 @@ document.getElementById('btn-s-saglabat').addEventListener('click', async functi
     return;
   }
 
-  if (publiceSevi) return;
-  publiceSevi = true;
-  this.disabled = true;
-  try {
-    var sesija = await sb.auth.getSession();
-    if (!sesija.data.session) {
-      sZinojums.textContent = 'Lai publicētu sludinājumu, pieslēdzies vēlreiz.';
+  var sesija = await sb.auth.getSession();
+  var lietotajs = sesija.data.session.user;
+
+  var rezultats = await sb.from('seekers').insert({
+    first_name: vards,
+    last_name: uzvards === '' ? null : uzvards,
+    contact: kontakti,
+    description: apraksts,
+    lat: izveletaVieta.lat,
+    lon: izveletaVieta.lng,
+    user_id: lietotajs.id
+  });
+
+  if (rezultats.error) {
+    // Datubāzes limits (P0001): aizveram logu un parādām paziņojumu ekrāna vidū
+    if (rezultats.error.code === 'P0001') {
+      if (pagaiduPins) karte.removeLayer(pagaiduPins);
+      seviLogs.close();
+      paradiPazinojumu(LIMITA_TEKSTS, 4000);
       return;
     }
-    var lietotajs = sesija.data.session.user;
-    var skaits = await saskaititSludinajumus('seekers', lietotajs.id);
-    if (skaits.error || skaits.count == null) {
-      sZinojums.textContent = 'Neizdevās pārbaudīt tavus sludinājumus. Mēģini vēlreiz.';
-      return;
-    }
-    if (skaits.count >= 1) {
-      sZinojums.textContent = SEVI_LIMITA_TEKSTS;
-      return;
-    }
-
-    var rezultats = await sb.from('seekers').insert({
-      first_name: vards,
-      last_name: uzvards === '' ? null : uzvards,
-      contact: kontakti,
-      description: apraksts,
-      lat: izveletaVieta.lat,
-      lon: izveletaVieta.lng,
-      user_id: lietotajs.id
-    });
-
-    if (rezultats.error) {
-      // Datubāzes limits (P0001): aizveram logu un parādām paziņojumu ekrāna vidū
-      if (rezultats.error.code === 'P0001') {
-        if (pagaiduPins) karte.removeLayer(pagaiduPins);
-        seviLogs.close();
-        paradiPazinojumu(SEVI_LIMITA_TEKSTS, 4000);
-        return;
-      }
-      sZinojums.textContent = latviskaKluda(rezultats.error);
-      return;
-    }
-
-    if (pagaiduPins) karte.removeLayer(pagaiduPins);
-    ieladetPinus();   // pārlādē visus pin'us no datubāzes
-
-    document.getElementById('s-vards').value = '';
-    document.getElementById('s-uzvards').value = '';
-    document.getElementById('s-kontakti').value = '';
-    document.getElementById('s-apraksts').value = '';
-    seviLogs.close();
-    paradiPazinojumu('✓ Sludinājums veiksmīgi pievienots!');
-  } catch (kluda) {
-    sZinojums.textContent = latviskaKluda(kluda);
-  } finally {
-    publiceSevi = false;
-    this.disabled = !document.getElementById('s-noteikumi').checked;
+    sZinojums.textContent = latviskaKluda(rezultats.error);
+    return;
   }
+
+  if (pagaiduPins) karte.removeLayer(pagaiduPins);
+  ieladetPinus();   // pārlādē visus pin'us no datubāzes
+
+  document.getElementById('s-vards').value = '';
+  document.getElementById('s-uzvards').value = '';
+  document.getElementById('s-kontakti').value = '';
+  document.getElementById('s-apraksts').value = '';
+  seviLogs.close();
+  paradiPazinojumu('✓ Sludinājums veiksmīgi pievienots!');
 });
 
 
@@ -1596,9 +1466,6 @@ kategorijas.forEach(function (k) {
 });
 
 document.getElementById('btn-mani').addEventListener('click', function () {
-  document.getElementById('favoriti-skaits').textContent = visasHalturas.filter(function (h) {
-    return manaFavoriti.has(h.id) && !h.hidden && new Date(h.expires_at) > new Date();
-  }).length;
   rodiProfilaTabu('sludinajumi');
   maniLogs.showModal();
   ieladetManus();
@@ -1609,7 +1476,6 @@ document.getElementById('btn-mani-aizvert').addEventListener('click', function (
 
 async function ieladetManus() {
   maniSaraksts.textContent = 'Ielādē...';
-  document.getElementById('profils-skaits').textContent = '';
 
   var sesija = await sb.auth.getSession();
   if (!sesija.data.session) return;
@@ -1644,135 +1510,208 @@ async function ieladetManus() {
 
   maniSaraksts.textContent = '';
 
-  var skaits = rezultats.data.length + meklejuRezultats.data.length;
-  document.getElementById('profils-skaits').textContent = skaits;
-  if (skaits === 0) {
+  if (rezultats.data.length === 0 && meklejuRezultats.data.length === 0) {
     maniSaraksts.textContent = 'Tev vēl nav sludinājumu.';
     return;
   }
 
   rezultats.data.forEach(function (h) {
-    maniSaraksts.appendChild(izveidotProfilaKarti('gigs', h));
+    maniSaraksts.appendChild(izveidotRindu(h));
   });
   meklejuRezultats.data.forEach(function (m) {
-    maniSaraksts.appendChild(izveidotProfilaKarti('seekers', m));
+    maniSaraksts.appendChild(izveidotMeklejaRindu(m));
   });
 }
 
-// Abiem sludinājumu veidiem izmanto vienu profila kartītes veidni.
-function izveidotProfilaKarti(tabula, ieraksts) {
-  var irHaltura = tabula === 'gigs';
-  var karte = document.getElementById('profila-sludinajums').content.firstElementChild.cloneNode(true);
-  var forma = karte.querySelector('form');
-  var lauki = forma.elements;
-  var rediget = karte.querySelector('.profila-rediget');
-  var saglabat = forma.querySelector('[type="submit"]');
-  var dzest = forma.querySelector('.profila-dzest');
-  var darbibas = karte.querySelector('.profila-darbibas');
-  var gaidaApmaksu = irHaltura && ieraksts.awaiting_payment;
-  darbibas.prepend(gaidaApmaksu ? izveidotApmaksasPogu(ieraksts) : izveidotIzceltPogu(tabula, ieraksts));
+// Izveido vienu sludinājuma rindu ar laukiem un pogām
+function izveidotRindu(h) {
+  var rinda = document.createElement('div');
+  rinda.style.borderBottom = '1px solid #ddd';
+  rinda.style.padding = '10px 0';
 
-  forma.querySelectorAll('[data-lauki]').forEach(function (grupa) {
-    grupa.hidden = grupa.dataset.lauki !== tabula;
-    grupa.querySelectorAll('input, select').forEach(function (lauks) { lauks.disabled = grupa.hidden; });
+  // Ievietošanas laiks un atlikušās dienas
+  var datums = new Date(h.created_at).toLocaleString('lv-LV');
+  var dienas = Math.ceil((new Date(h.expires_at) - new Date()) / 86400000);
+  var info = document.createElement('small');
+  info.textContent = 'Pievienots: ' + datums + ' (beigsies pēc ' + dienas + ' d.)';
+  if (h.hidden) info.textContent += ' – PASLĒPTS pēc lietotāju ziņojumiem';
+
+  var nosaukumsLauks = document.createElement('input');
+  nosaukumsLauks.value = h.title;
+
+  var kategorijaLauks = document.createElement('select');
+  kategorijas.forEach(function (k) {
+    var o = document.createElement('option');
+    o.textContent = k;
+    if (k === h.category) o.selected = true;
+    kategorijaLauks.appendChild(o);
   });
-  if (irHaltura) {
-    var kategorijuSaraksts = new Set(kategorijas);
-    if (ieraksts.category) kategorijuSaraksts.add(ieraksts.category);
-    kategorijuSaraksts.forEach(function (k) { lauki.category.add(new Option(k, k)); });
+
+  // Ja sludinājumam ir vecā kategorija, kuras vairs nav sarakstā,
+  // pievieno to, lai saglabājot kategorija netiktu nejauši nomainīta
+  if (kategorijas.indexOf(h.category) === -1) {
+    var vecaOpcija = document.createElement('option');
+    vecaOpcija.textContent = h.category;
+    vecaOpcija.selected = true;
+    kategorijaLauks.appendChild(vecaOpcija);
   }
 
-  function atjaunotKarti() {
-    karte.querySelector('.profila-kategorija').textContent = irHaltura ? ieraksts.category || 'Haltūra' : 'Darba meklētājs';
-    karte.querySelector('h4').textContent = irHaltura ? ieraksts.title : [ieraksts.first_name, ieraksts.last_name].filter(Boolean).join(' ');
-    karte.querySelector('.profila-apraksts').textContent = ieraksts.description || '';
+  var cenaLauks = document.createElement('input');
+  cenaLauks.type = 'number';
+  cenaLauks.value = h.price;
+  cenaLauks.style.width = '70px';
 
-    var atlikusasDienas = Math.ceil((new Date(ieraksts.expires_at) - Date.now()) / 86400000);
-    var statuss = karte.querySelector('.profila-statuss');
-    var teksts = 'Aktīvs';
-    if (gaidaApmaksu) teksts = 'Gaida apmaksu';
-    else if (ieraksts.hidden) teksts = 'Paslēpts';
-    else if (atlikusasDienas <= 0) teksts = 'Beidzies';
-    statuss.textContent = teksts;
-    statuss.dataset.aktivs = String(teksts === 'Aktīvs');
-    var datumi = 'Pievienots ' + new Date(ieraksts.created_at).toLocaleString('lv-LV');
-    if (atlikusasDienas > 0) datumi += ' · Atlikušas ' + atlikusasDienas + ' d.';
-    karte.querySelector('.profila-datumi').textContent = datumi;
+  var kontaktiLauks = document.createElement('input');
+  kontaktiLauks.value = h.contact || '';
+  kontaktiLauks.placeholder = 'Kontaktinformācija (tālrunis vai e-pasts)';
+  kontaktiLauks.maxLength = 150;
+  kontaktiLauks.style.width = '100%';
 
-    var samaksa = karte.querySelector('.profila-samaksa');
-    samaksa.hidden = !irHaltura;
-    if (irHaltura) {
-      var irCena = ieraksts.price != null && ieraksts.price !== '';
-      samaksa.querySelector('strong').textContent = irCena ? Number(ieraksts.price).toLocaleString('lv-LV') + ' €' : '';
-      samaksa.querySelector('span').textContent = irCena ? 'par darbu' : 'Samaksa pēc vienošanās';
-    }
-  }
+  var aprakstsLauks = document.createElement('textarea');
+  aprakstsLauks.value = h.description || '';
+  aprakstsLauks.rows = 3;
+  aprakstsLauks.maxLength = 500;
+  aprakstsLauks.style.width = '100%';
 
-  function raditFormu(atvert) {
-    forma.hidden = !atvert;
-    rediget.setAttribute('aria-expanded', String(atvert));
-    rediget.textContent = atvert ? 'Atcelt' : 'Rediģēt';
-    if (atvert) {
-      forma.querySelectorAll('[name]:enabled').forEach(function (lauks) {
-        lauks.value = ieraksts[lauks.name] == null ? '' : ieraksts[lauks.name];
-      });
-      forma.querySelector('[name]:enabled').focus();
-    }
-  }
-
-  rediget.addEventListener('click', function () { raditFormu(forma.hidden); });
-  forma.addEventListener('submit', async function (e) {
-    e.preventDefault();
-    if (saglabat.disabled) return;
-    var dati = { contact: lauki.contact.value.trim(), description: lauki.description.value.trim() };
-    if (!dati.contact || (!irHaltura && (!lauki.first_name.value.trim() || !dati.description))) {
-      alert(irHaltura ? 'Kontaktinformācija ir obligāta.' : 'Vārds, kontaktinformācija un apraksts ir obligāti.');
+  var btnSaglabat = document.createElement('button');
+  btnSaglabat.textContent = 'Saglabāt';
+  btnSaglabat.addEventListener('click', async function () {
+    if (kontaktiLauks.value.trim() === '') {
+      alert('Kontaktinformācija ir obligāta.');
       return;
     }
-    if (!kontaktaVeids(dati.contact)) { alert(KONTAKTU_KLUDA); return; }
-    if (irHaltura) {
-      dati.title = lauki.title.value.trim();
-      dati.category = lauki.category.value;
-      dati.price = lauki.price.value === '' ? null : lauki.price.valueAsNumber;
-      dati.description = dati.description || null;
-    } else {
-      dati.first_name = lauki.first_name.value.trim();
-      dati.last_name = lauki.last_name.value.trim() || null;
+    if (!kontaktaVeids(kontaktiLauks.value)) {
+      alert(KONTAKTU_KLUDA);
+      return;
     }
-    saglabat.disabled = dzest.disabled = rediget.disabled = true;
-    try {
-      var r = await sb.from(tabula).update(dati).eq('id', ieraksts.id);
-      if (r.error) throw r.error;
-      Object.assign(ieraksts, dati);
-      atjaunotKarti();
-      raditFormu(false);
-      paradiPazinojumu('Saglabāts!');
+
+    var r = await sb.from('gigs').update({
+      title: nosaukumsLauks.value.trim(),
+      category: kategorijaLauks.value,
+      price: cenaLauks.value === '' ? null : Number(cenaLauks.value),
+      contact: kontaktiLauks.value.trim(),
+      description: aprakstsLauks.value.trim() || null
+    }).eq('id', h.id);
+
+    if (r.error) {
+      alert(latviskaKluda(r.error));
+    } else {
+      alert('Saglabāts!');
       ieladetPinus();
-    } catch (kluda) {
-      alert(latviskaKluda(kluda));
-    } finally {
-      saglabat.disabled = dzest.disabled = rediget.disabled = false;
-      if (forma.hidden) rediget.focus();
     }
   });
 
-  dzest.addEventListener('click', async function () {
+  var btnDzest = document.createElement('button');
+  btnDzest.textContent = 'Dzēst';
+  btnDzest.addEventListener('click', async function () {
     if (!confirm('Tiešām dzēst šo sludinājumu?')) return;
-    saglabat.disabled = dzest.disabled = rediget.disabled = true;
-    try {
-      var r = await sb.from(tabula).delete().eq('id', ieraksts.id);
-      if (r.error) throw r.error;
+
+    var r = await sb.from('gigs').delete().eq('id', h.id);
+
+    if (r.error) {
+      alert(latviskaKluda(r.error));
+    } else {
       ieladetManus();
       ieladetPinus();
-    } catch (kluda) {
-      alert(latviskaKluda(kluda));
-    } finally {
-      saglabat.disabled = dzest.disabled = rediget.disabled = false;
     }
   });
 
-  atjaunotKarti();
-  return karte;
+  rinda.append(info, document.createElement('br'),
+    nosaukumsLauks, ' ', kategorijaLauks, ' ', cenaLauks, ' €',
+    document.createElement('br'), kontaktiLauks,
+    document.createElement('br'), aprakstsLauks,
+    document.createElement('br'), btnSaglabat, ' ', btnDzest, ' ',
+    izveidotIzceltPogu('gigs', h));
+
+  return rinda;
+}
+
+
+// Izveido vienu darba meklētāja sludinājuma rindu ar laukiem un pogām
+function izveidotMeklejaRindu(m) {
+  var rinda = document.createElement('div');
+  rinda.style.borderBottom = '1px solid #ddd';
+  rinda.style.padding = '10px 0';
+
+  var datums = new Date(m.created_at).toLocaleString('lv-LV');
+  var dienas = Math.ceil((new Date(m.expires_at) - new Date()) / 86400000);
+  var info = document.createElement('small');
+  info.textContent = 'Darba meklētājs · Pievienots: ' + datums + ' (beigsies pēc ' + dienas + ' d.)';
+  if (m.hidden) info.textContent += ' – PASLĒPTS';
+
+  var vardsLauks = document.createElement('input');
+  vardsLauks.value = m.first_name;
+  vardsLauks.placeholder = 'Vārds';
+  vardsLauks.maxLength = 50;
+
+  var uzvardsLauks = document.createElement('input');
+  uzvardsLauks.value = m.last_name || '';
+  uzvardsLauks.placeholder = 'Uzvārds (nav obligāts)';
+  uzvardsLauks.maxLength = 50;
+
+  var kontaktiLauks = document.createElement('input');
+  kontaktiLauks.value = m.contact;
+  kontaktiLauks.placeholder = 'Kontaktinformācija';
+  kontaktiLauks.maxLength = 150;
+
+  var aprakstsLauks = document.createElement('textarea');
+  aprakstsLauks.value = m.description || '';
+  aprakstsLauks.rows = 3;
+  aprakstsLauks.maxLength = 500;
+  aprakstsLauks.style.width = '100%';
+
+  var btnSaglabat = document.createElement('button');
+  btnSaglabat.textContent = 'Saglabāt';
+  btnSaglabat.addEventListener('click', async function () {
+    if (vardsLauks.value.trim() === '' || kontaktiLauks.value.trim() === '' ||
+        aprakstsLauks.value.trim() === '') {
+      alert('Vārds, kontaktinformācija un apraksts ir obligāti.');
+      return;
+    }
+    if (!kontaktaVeids(kontaktiLauks.value)) {
+      alert(KONTAKTU_KLUDA);
+      return;
+    }
+
+    var r = await sb.from('seekers').update({
+      first_name: vardsLauks.value.trim(),
+      last_name: uzvardsLauks.value.trim() || null,
+      contact: kontaktiLauks.value.trim(),
+      description: aprakstsLauks.value.trim()
+    }).eq('id', m.id);
+
+    if (r.error) {
+      alert(latviskaKluda(r.error));
+    } else {
+      alert('Saglabāts!');
+      ieladetPinus();
+    }
+  });
+
+  var btnDzest = document.createElement('button');
+  btnDzest.textContent = 'Dzēst';
+  btnDzest.addEventListener('click', async function () {
+    if (!confirm('Tiešām dzēst šo sludinājumu?')) return;
+
+    var r = await sb.from('seekers').delete().eq('id', m.id);
+
+    if (r.error) {
+      alert(latviskaKluda(r.error));
+    } else {
+      ieladetManus();
+      ieladetPinus();
+    }
+  });
+
+  rinda.append(info, document.createElement('br'),
+    vardsLauks, document.createElement('br'),
+    uzvardsLauks, document.createElement('br'),
+    kontaktiLauks, document.createElement('br'),
+    aprakstsLauks,
+    document.createElement('br'), btnSaglabat, ' ', btnDzest, ' ',
+    izveidotIzceltPogu('seekers', m));
+
+  return rinda;
 }
 
 
@@ -2013,18 +1952,37 @@ document.getElementById('btn-z-sutit').addEventListener('click', async function 
 // ========== 11. FAVORĪTI ==========
 
 // Ielasa lietotāja favorītu id (lai zvaigznītes būtu pareizi aizpildītas)
+async function lasitFavoritus(arKartitem) {
+  var veidi = [
+    { veids: 'haltura', tabula: 'favorites', kolonna: 'gig_id', saite: 'gigs' },
+    { veids: 'meklejs', tabula: 'seeker_favorites', kolonna: 'seeker_id', saite: 'seekers' }
+  ];
+  var atbildes = await Promise.all(veidi.map(async function (v) {
+    var lauki = arKartitem ? v.kolonna + ',created_at,' + v.saite + '(*)' : v.kolonna;
+    var atbilde = await sb.from(v.tabula).select(lauki);
+    if (atbilde.error) return atbilde;
+    return { data: atbilde.data.map(function (f) {
+      return { id: f[v.kolonna], veids: v.veids, dati: f[v.saite], laiks: f.created_at };
+    }) };
+  }));
+  return atbildes.find(function (r) { return r.error; }) ||
+    { data: atbildes[0].data.concat(atbildes[1].data) };
+}
+
 async function ieladetFavoritusId() {
-  var r = await sb.from('favorites').select('gig_id');
+  var lietotajs = manaLietotajaId;
+  var r = await lasitFavoritus(false);
+  if (lietotajs !== manaLietotajaId) return;
   if (r.error) {
     console.error('Favorīti:', r.error.message);
     return;
   }
-  manaFavoriti = new Set(r.data.map(function (f) { return f.gig_id; }));
+  manaFavoriti = new Set(r.data.map(function (f) { return f.veids + ':' + f.id; }));
   atjaunotSarakstaDatus();   // sarakstā aizpilda zvaigznītes
 }
 
 // Pievieno vai noņem favorītu. Atgriež true, ja izdevās.
-async function pargretFavoritu(gigId) {
+async function pargretFavoritu(id, veids) {
   var sesija = await sb.auth.getSession();
   if (!sesija.data.session) {
     atvertAuth('login', 'Lai saglabātu favorītus, jāpieslēdzas.');
@@ -2032,24 +1990,28 @@ async function pargretFavoritu(gigId) {
   }
   var lietotajaId = sesija.data.session.user.id;
 
-  if (manaFavoriti.has(gigId)) {
-    var d = await sb.from('favorites').delete()
-      .eq('gig_id', gigId)
+  var atslega = veids + ':' + id;
+  var tabula = veids === 'meklejs' ? 'seeker_favorites' : 'favorites';
+  var kolonna = veids === 'meklejs' ? 'seeker_id' : 'gig_id';
+  if (manaFavoriti.has(atslega)) {
+    var d = await sb.from(tabula).delete()
+      .eq(kolonna, id)
       .eq('user_id', lietotajaId);
     if (d.error) {
       paradiPazinojumu(latviskaKluda(d.error), 3500);
       return false;
     }
-    manaFavoriti.delete(gigId);
+    manaFavoriti.delete(atslega);
   } else {
-    var i = await sb.from('favorites').insert({ gig_id: gigId, user_id: lietotajaId });
+    var i = await sb.from(tabula).insert({ [kolonna]: id, user_id: lietotajaId });
     if (i.error) {
       paradiPazinojumu(latviskaKluda(i.error), 3500);
       return false;
     }
-    manaFavoriti.add(gigId);
+    manaFavoriti.add(atslega);
   }
 
+  atjaunotSarakstaDatus();
   // Ja favorītu saraksts profilā ir atvērts, atsvaidzina to
   if (maniLogs.open && !document.getElementById('panelis-favoriti').hidden) {
     ieladetFavoritus();
@@ -2058,26 +2020,26 @@ async function pargretFavoritu(gigId) {
 }
 
 // Atver sludinājumu kartē: pārceļ karti uz pin'u un atver tā kartīti
-async function atvertSludinajumu(id) {
+async function atvertSludinajumu(id, veids) {
   maniLogs.close();
   document.getElementById('filtri-panel').classList.remove('atverts');
   rodiSkatu('karte');   // sludinājums tiek atvērts kartē
 
-  var atrasts = visasHalturas.some(function (g) { return g.id === id; });
+  var atrasts = (veids === 'meklejs' ? visiMeklejie : visasHalturas).some(function (g) { return g.id === id; });
   if (!atrasts) {
     await ieladetPinus();   // varbūt sludinājums pievienots pēc lapas ielādes
-    atrasts = visasHalturas.some(function (g) { return g.id === id; });
+    atrasts = (veids === 'meklejs' ? visiMeklejie : visasHalturas).some(function (g) { return g.id === id; });
   }
   if (!atrasts) {
     paradiPazinojumu('Šis sludinājums vairs nav pieejams.', 3500);
     return;
   }
 
-  var pins = pinuMarkeri[id];
+  var pins = pinuMarkeri[veids + ':' + id];
   if (!pins) {
     // Pin'š ir paslēpts ar filtriem: notīra filtrus
     document.getElementById('btn-notirit').click();
-    pins = pinuMarkeri[id];
+    pins = pinuMarkeri[veids + ':' + id];
   }
   if (!pins) return;
 
@@ -2088,12 +2050,9 @@ async function atvertSludinajumu(id) {
 // Ielasa un parāda favorītu sarakstu profilā
 async function ieladetFavoritus() {
   var vieta = document.getElementById('favoritu-saraksts');
-  document.getElementById('favoriti-skaits').textContent = '';
   vieta.textContent = 'Ielādē...';
 
-  var r = await sb.from('favorites')
-    .select('gig_id, created_at, gigs(*)')
-    .order('created_at', { ascending: false });
+  var r = await lasitFavoritus(true);
 
   if (r.error) {
     vieta.textContent = latviskaKluda(r.error);
@@ -2102,21 +2061,21 @@ async function ieladetFavoritus() {
 
   // Atstāj tikai sludinājumus, kas vēl pastāv un nav paslēpti vai beigušies
   var saraksts = r.data
-    .map(function (f) { return f.gigs; })
-    .filter(function (g) {
+    .sort(function (a, b) { return Date.parse(b.laiks) - Date.parse(a.laiks); })
+    .filter(function (f) {
+      var g = f.dati;
       return g && !g.hidden && new Date(g.expires_at).getTime() > Date.now();
     });
 
   vieta.textContent = '';
 
-  document.getElementById('favoriti-skaits').textContent = saraksts.length;
   if (saraksts.length === 0) {
     vieta.textContent = 'Tev vēl nav favorītu. Uzspied ☆ uz sludinājuma kartē, lai to saglabātu šeit.';
     return;
   }
 
-  saraksts.forEach(function (h) {
-    var kartite = izveidotKartiti(h, { popup: false });
+  saraksts.forEach(function (f) {
+    var kartite = f.veids === 'meklejs' ? izveidotMeklejaKartiti(f.dati, false) : izveidotKartiti(f.dati, { popup: false });
     kartite.atjaunotAttalumu();
 
     // Visa kartīte ir uzspiežama: aizved uz pin'u kartē
@@ -2126,9 +2085,9 @@ async function ieladetFavoritus() {
     kaste.setAttribute('role', 'button');
     kaste.appendChild(kartite.sakne);
 
-    kaste.addEventListener('click', function () { atvertSludinajumu(h.id); });
+    kaste.addEventListener('click', function () { atvertSludinajumu(f.id, f.veids); });
     kaste.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') atvertSludinajumu(h.id);
+      if (e.target === kaste && e.key === 'Enter') atvertSludinajumu(f.id, f.veids);
     });
 
     vieta.appendChild(kaste);
@@ -2142,8 +2101,6 @@ function rodiProfilaTabu(tabs) {
   document.getElementById('panelis-favoriti').hidden = !favoriti;
   document.getElementById('tab-sludinajumi').classList.toggle('aktivs', !favoriti);
   document.getElementById('tab-favoriti').classList.toggle('aktivs', favoriti);
-  document.getElementById('tab-sludinajumi').setAttribute('aria-pressed', String(!favoriti));
-  document.getElementById('tab-favoriti').setAttribute('aria-pressed', String(favoriti));
   if (favoriti) ieladetFavoritus();
 }
 
@@ -2256,25 +2213,5 @@ document.querySelectorAll('dialog').forEach(function (logs) {
     setTimeout(ieladetPinus, 8000);
   } else if (rezultats === 'atcelts') {
     paradiPazinojumu('Maksājums atcelts. Nauda netika noņemta.', 3500);
-  }
-})();
-
-
-// ========== HALTŪRAS IEVIETOŠANA: atgriešanās no maksājuma lapas ==========
-// Stripe atgriež lietotāju uz ?ievietots=ok (samaksāts) vai ?ievietots=atcelts (atcelts).
-(function () {
-  var rezultats = new URLSearchParams(window.location.search).get('ievietots');
-  if (!rezultats) return;
-
-  // Notīra adresi, lai paziņojums neatkārtotos, atjaunojot lapu
-  history.replaceState(null, '', window.location.pathname + window.location.hash);
-
-  if (rezultats === 'ok') {
-    paradiPazinojumu('✓ Paldies! Maksājums saņemts, sludinājums tiks publicēts pēc brīža.', 5000);
-    // Stripe paziņo mūsu serverim ar nelielu kavēšanos, tāpēc sludinājumus ielādē vēlreiz
-    setTimeout(ieladetPinus, 3000);
-    setTimeout(ieladetPinus, 8000);
-  } else if (rezultats === 'atcelts') {
-    paradiPazinojumu('Maksājums atcelts. Sludinājums ir saglabāts kā melnraksts sadaļā "Mans profils".', 5000);
   }
 })();
