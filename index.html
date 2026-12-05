@@ -31,6 +31,77 @@
   <link rel="stylesheet" href="style.css">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7750393781152096"
      crossorigin="anonymous"></script>
+  <style>
+    #mani-logs {
+      --virsma: #fff;
+      --fons: #faf7fb;
+      --teksts: #3c1955;
+      --sekundars: #6f6177;
+      --linija: #e6dfe8;
+      width: min(620px, calc(100vw - 24px));
+      max-height: calc(100dvh - 28px);
+      padding: 0;
+      border-radius: 24px;
+      background: var(--fons);
+      color: var(--teksts);
+      box-shadow: 0 16px 48px #29153038;
+    }
+    html[data-theme="dark"] #mani-logs {
+      --virsma: #36223f;
+      --fons: #281930;
+      --teksts: #faf5fa;
+      --sekundars: #d3c3da;
+      --linija: #5c4667;
+    }
+    #mani-logs .profils-galva {
+      margin: 0; padding: 24px; gap: 16px; border-radius: 0;
+      background: repeating-radial-gradient(ellipse at 115% 150%, transparent 0 15px, #b68bcd1f 16px 17px, transparent 18px 26px), #3c1955;
+    }
+    #mani-logs .profils-avatars { width: 58px; height: 58px; border-radius: 20px; background: #e9d8f6; color: #4b2862; font-size: 26px; }
+    #mani-logs h3 { margin: 0 0 4px; color: #fff9ff; font-size: 26px; letter-spacing: -.025em; }
+    #mani-logs .profils-epasts { color: #ebd9f3; font-weight: normal; overflow-wrap: anywhere; }
+    #mani-logs #btn-mani-aizvert {
+      align-self: flex-start; margin-left: auto; flex: none; width: 44px; height: 44px; padding: 0;
+      border-radius: 50%; background: #ffffff19; color: #fff; font-size: 24px;
+    }
+    #mani-logs .profils-tabi { margin: 0; padding: 0 22px; gap: 18px; border-bottom: 1px solid var(--linija); background: var(--virsma); }
+    #mani-logs .profils-tab { flex: none; padding: 13px 0 10px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--sekundars); background: transparent; }
+    #mani-logs .profils-tab.aktivs { color: var(--teksts); border-color: currentColor; }
+    #mani-logs .profils-tab span:not(:empty) { padding: 2px 6px; border-radius: 8px; background: var(--fons); font-size: .85em; }
+    #mani-logs .profils-panelis { padding: 20px; }
+    #mani-saraksts { display: grid; gap: 12px; }
+    #mani-logs .profila-karte {
+      padding: 18px; min-width: 0; border: 1px solid var(--linija); border-radius: 18px;
+      background: var(--virsma); overflow-wrap: anywhere;
+    }
+    .profila-meta, .profila-darbibas, .profila-formas-pogas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .profila-meta { justify-content: space-between; font-size: 13px; font-weight: bold; color: var(--sekundars); }
+    .profila-statuss { border-radius: 12px; padding: 3px 9px; background: var(--fons); color: var(--sekundars); }
+    .profila-statuss[data-aktivs="true"] { background: #e9f4ec; color: #30583e; }
+    html[data-theme="dark"] .profila-statuss[data-aktivs="true"] { background: #264235; color: #c0efcb; }
+    .profila-karte h4 { margin: 14px 0 5px; font-size: 21px; line-height: 1.25; color: var(--teksts); }
+    .profila-apraksts { margin: 0; white-space: pre-line; font-size: 14px; color: var(--sekundars); }
+    .profila-samaksa { margin: 14px 0; font-size: 14px; color: var(--sekundars); }
+    .profila-samaksa strong { margin-right: 4px; font-size: 21px; color: var(--teksts); }
+    .profila-darbibas { margin-top: 15px; padding-top: 14px; border-top: 1px solid var(--linija); }
+    #mani-saraksts button { margin: 0; min-height: 44px; border-radius: 12px; }
+    #mani-logs .izcelt-btn { color: #432a0d; background: #ffda79; border: 1px solid #e8ba57; padding: 9px 13px; }
+    #mani-logs .profila-rediget, #mani-logs .profila-dzest { color: var(--teksts); background: var(--virsma); border: 1px solid var(--linija); }
+    #mani-logs .profila-rediget:hover, #mani-logs .profila-dzest:hover { background: var(--fons); }
+    .profila-izcelsanas-cena { margin-left: 4px; padding-left: 8px; border-left: 1px solid #ae843d; white-space: nowrap; }
+    .profila-darbibas .izcelts-lidz { display: block; margin-top: 5px; }
+    .profila-forma { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--linija); }
+    .profila-forma label { display: block; margin: 0 0 7px; color: var(--sekundars); font-size: 14px; }
+    .profila-forma label :is(input, select, textarea) { display: block; width: 100%; margin-top: 3px; }
+    .profila-datumi { display: block; margin: 3px 0 12px; color: var(--sekundars); }
+    #mani-logs .profils-bistamais { margin: 0; padding: 12px 20px; text-align: right; border-color: var(--linija); background: var(--virsma); }
+    @media (max-width: 440px) {
+      #mani-logs .profils-galva { padding: 18px 14px; gap: 10px; }
+      #mani-logs .profils-panelis { padding: 12px; }
+      #mani-logs .profils-tabi { padding: 0 14px; gap: 12px; }
+      #mani-logs .profila-karte { padding: 14px; }
+    }
+  </style>
 </head>
 
 <body>
@@ -322,37 +393,56 @@
   <p id="s-zinojums"></p>
 </dialog>
 
-<dialog id="mani-logs">
-  <h3 tabindex="-1" autofocus>Mans profils</h3>
-
-  <div class="profils-galva">
-    <div class="profils-avatars" id="profils-avatars">?</div>
+<dialog id="mani-logs" aria-labelledby="profils-title">
+  <header class="profils-galva">
+    <div class="profils-avatars" id="profils-avatars" aria-hidden="true">?</div>
     <div>
+      <h3 id="profils-title" tabindex="-1" autofocus>Mans profils</h3>
       <div class="profils-epasts" id="profils-epasts"></div>
-      <div class="profils-vertejums" id="profils-vertejums"></div>
     </div>
-  </div>
+    <button id="btn-mani-aizvert" type="button" aria-label="Aizvērt profilu">×</button>
+  </header>
 
-  <!-- Cilnes: Mani sludinājumi | Favorīti -->
-  <div class="profils-tabi">
-    <button type="button" class="profils-tab aktivs" id="tab-sludinajumi">Mani sludinājumi</button>
-    <button type="button" class="profils-tab" id="tab-favoriti">★ Favorīti</button>
+  <div class="profils-tabi" role="group" aria-label="Profila sadaļas">
+    <button type="button" class="profils-tab aktivs" id="tab-sludinajumi" aria-pressed="true" aria-controls="panelis-sludinajumi">Mani sludinājumi <span id="profils-skaits"></span></button>
+    <button type="button" class="profils-tab" id="tab-favoriti" aria-pressed="false" aria-controls="panelis-favoriti">Favorīti <span id="favoriti-skaits"></span></button>
   </div>
-
-  <div id="panelis-sludinajumi">
-    <div id="mani-saraksts"></div>
-  </div>
-
-  <div id="panelis-favoriti" hidden>
-    <div id="favoritu-saraksts"></div>
-  </div>
-  <br>
-  <button id="btn-mani-aizvert">Aizvērt</button>
-
+  <div class="profils-panelis" id="panelis-sludinajumi"><div id="mani-saraksts"></div></div>
+  <div class="profils-panelis" id="panelis-favoriti" hidden><div id="favoritu-saraksts"></div></div>
   <div class="profils-bistamais">
     <button type="button" id="btn-dzest-kontu" class="dzest-kontu-btn">Dzēst kontu</button>
   </div>
 </dialog>
+
+<template id="profila-sludinajums">
+  <article class="profila-karte">
+    <div class="profila-meta"><span class="profila-kategorija"></span><span class="profila-statuss"></span></div>
+    <h4></h4>
+    <p class="profila-apraksts"></p>
+    <p class="profila-samaksa"><strong></strong> <span></span></p>
+    <div class="profila-darbibas">
+      <button type="button" class="profila-rediget" aria-expanded="false">Rediģēt</button>
+    </div>
+    <form class="profila-forma" hidden>
+      <div data-lauki="gigs">
+        <label>Nosaukums<input name="title"></label>
+        <label>Kategorija<select name="category"></select></label>
+        <label>Samaksa par darbu (€)<input name="price" type="number" step="any"></label>
+      </div>
+      <div data-lauki="seekers">
+        <label>Vārds<input name="first_name" maxlength="50"></label>
+        <label>Uzvārds (nav obligāts)<input name="last_name" maxlength="50"></label>
+      </div>
+      <label>Kontaktinformācija<input name="contact" maxlength="150"></label>
+      <label>Apraksts<textarea name="description" rows="3" maxlength="500"></textarea></label>
+      <small class="profila-datumi"></small>
+      <div class="profila-formas-pogas">
+        <button type="submit">Saglabāt</button>
+        <button type="button" class="profila-dzest">Dzēst sludinājumu</button>
+      </div>
+    </form>
+  </article>
+</template>
 
 <!-- Konta dzēšanas apstiprinājums -->
 <dialog id="dzest-konta-logs">
@@ -410,7 +500,7 @@
   <!-- Vispirms Leaflet bibliotēka, pēc tam kods -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js"></script>
+<script src="app.js?v=profils-2"></script>
 
 </body>
 </html>
