@@ -1016,6 +1016,9 @@ function atvertAuth(skats, teksts) {
 document.getElementById('btn-pieslegties').addEventListener('click', function () {
   atvertAuth('login');
 });
+authLogs.addEventListener('close', function () {
+  sessionStorage.removeItem('naudmeklis-pievienot');
+});
 document.getElementById('btn-aizvert').addEventListener('click', function () {
   authLogs.close();
 });
@@ -1277,7 +1280,16 @@ sb.auth.onAuthStateChange(function (notikums, sesija) {
   document.getElementById('btn-pieslegties').style.display = pieslegts ? 'none' : 'inline-block';
   document.getElementById('btn-iziet').style.display = pieslegts ? 'inline-block' : 'none';
   document.getElementById('btn-mani').style.display = pieslegts ? 'inline-block' : 'none';
-  document.getElementById('btn-pievienot').style.display = pieslegts ? 'inline-block' : 'none';
+  if (pieslegts && (notikums === 'SIGNED_IN' || notikums === 'INITIAL_SESSION')) {
+    var veids = sessionStorage.getItem('naudmeklis-pievienot');
+    if (veids === 'sevi' || veids === 'haltura') {
+      sessionStorage.removeItem('naudmeklis-pievienot');
+      setTimeout(function () {
+        if (authLogs.open) authLogs.close();
+        saktPievienosanu(veids);
+      }, 0);
+    }
+  }
 
   // Favorīti: ielādē pēc pieslēgšanās, notīra pēc iziešanas
   // (setTimeout, lai neizsauktu Supabase tieši šajā funkcijā)
@@ -1338,15 +1350,7 @@ var seviLogs = document.getElementById('sevi-logs');
 var sZinojums = document.getElementById('s-zinojums');
 var pievienosanasVeids = 'haltura';   // 'haltura' vai 'sevi': ko šobrīd pievieno
 
-// Poga "Pievienot": atver izvēles logu (ja lietotājs ir pieslēdzies)
-document.getElementById('btn-pievienot').addEventListener('click', async function () {
-  var sesija = await sb.auth.getSession();
-
-  if (!sesija.data.session) {
-    atvertAuth('login', 'Lai pievienotu sludinājumu, jāpieslēdzas.');
-    return;
-  }
-
+document.getElementById('btn-pievienot').addEventListener('click', function () {
   beigtVietasIzveli();
   izveleLogs.showModal();
 });
@@ -1367,7 +1371,8 @@ async function saktPievienosanu(veids) {
 
   var sesija = await sb.auth.getSession();
   if (!sesija.data.session) {
-    atvertAuth('login', 'Lai pievienotu sludinājumu, jāpieslēdzas.');
+    sessionStorage.setItem('naudmeklis-pievienot', veids);
+    atvertAuth('login', veids === 'sevi' ? 'Pieslēdzies, lai ievietotu sludinājumu par sevi.' : 'Pieslēdzies, lai piedāvātu darbu.');
     return;
   }
 
