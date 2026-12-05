@@ -442,13 +442,34 @@ function irIzcelts(ieraksts) {
 }
 
 // Maksājuma logs: abas piekrišanas katru reizi jāatzīmē no jauna.
-function apstiprinatMaksajumu() {
+function apstiprinatMaksajumu(opcijas) {
   var logs = document.getElementById('maksajuma-logs');
   var noteikumi = document.getElementById('maksajuma-noteikumi');
   var piekritisana = document.getElementById('maksajuma-piekritisana');
   var turpinat = document.getElementById('btn-maksajuma-turpinat');
   var atcelt = document.getElementById('btn-maksajuma-atcelt');
   if (logs.open) return Promise.resolve(false);
+
+  // Logā rādāmie teksti. Ja opcijas nav norādītas, paliek tādi, kādi ir HTML failā (izcelšana).
+  var elVirsraksts = document.getElementById('maksajuma-title');
+  var elCena = logs.querySelector('.maksajuma-cena');
+  var elIlgums = logs.querySelector('.maksajuma-kopsavilkums span');
+  var elApraksts = logs.querySelector('.maksajuma-apraksts');
+  if (!apstiprinatMaksajumu.noklusejums) {
+    apstiprinatMaksajumu.noklusejums = {
+      virsraksts: elVirsraksts.textContent,
+      cena: elCena.textContent,
+      ilgums: elIlgums.textContent,
+      apraksts: elApraksts.textContent
+    };
+  }
+  var teksti = opcijas || apstiprinatMaksajumu.noklusejums;
+  elVirsraksts.textContent = teksti.virsraksts;
+  elCena.textContent = teksti.cena;
+  elIlgums.textContent = teksti.ilgums;
+  elApraksts.textContent = teksti.apraksts;
+  turpinat.textContent = 'Maksāt ' + teksti.cena;
+
   noteikumi.checked = false;
   piekritisana.checked = false;
   turpinat.disabled = true;
@@ -534,6 +555,78 @@ function izveidotIzceltPogu(tabula, ieraksts) {
     kaste.appendChild(zime);
   }
   return kaste;
+}
+
+
+// ========== HALTŪRAS IEVIETOŠANAS MAKSA ==========
+// Haltūras sludinājuma ievietošana maksā 0,50 €. Darba meklētāju sludinājumi ("Pievienot sevi") ir bezmaksas.
+// Jauns haltūras sludinājums vispirms tiek saglabāts kā melnraksts (kartē neredzams), un tiek publicēts
+// tikai pēc tam, kad Stripe ir paziņojis, ka nauda saņemta.
+
+// Šeit cena ir tikai tekstam. Īstā cena ir Supabase funkcijā "ievietosana-maksajums" (CENA_CENTOS).
+var IEVIETOSANAS_CENA = '0,50 €';
+
+// Atver maksājuma logu un pārvirza uz Stripe maksājuma lapu.
+// Atgriež true, ja lietotājs tika pārvirzīts uz maksājumu (citādi sludinājums paliek melnraksts).
+async function sakumtIevietosanasMaksu(id, poga) {
+  var sesija = await sb.auth.getSession();
+  if (!sesija.data.session) {
+    atvertAuth('login', 'Lai publicētu sludinājumu, jāpieslēdzas.');
+    return false;
+  }
+
+  var piekrita = await apstiprinatMaksajumu({
+    virsraksts: 'Publicē sludinājumu',
+    cena: IEVIETOSANAS_CENA,
+    ilgums: 'Vienreizējs maksājums par vienu sludinājumu',
+    apraksts: 'Pēc apmaksas tavs sludinājums tiks publicēts kartē un būs redzams līdz derīguma termiņa beigām ' +
+      '(to redzēsi sadaļā "Mans profils").'
+  });
+  if (!piekrita) return false;
+
+  var tekstsPirms = poga ? poga.textContent : '';
+  if (poga) {
+    poga.disabled = true;
+    poga.textContent = 'Uzgaidi...';
+  }
+
+  try {
+    var r = await sb.functions.invoke('ievietosana-maksajums', {
+      body: { id: id, terms_accepted: true, immediate_service_requested: true }
+    });
+
+    if (r.error) {
+      var kludasTeksts = 'Neizdevās sākt maksājumu. Pamēģini vēlreiz.';
+      try {
+        var j = await r.error.context.json();
+        if (j && j.error) kludasTeksts = j.error;
+      } catch (e) { /* atstājam vispārīgo tekstu */ }
+      throw new Error(kludasTeksts);
+    }
+    if (!r.data || !r.data.url) throw new Error('Neizdevās sākt maksājumu. Pamēģini vēlreiz.');
+
+    window.location.href = r.data.url;   // uz Stripe maksājuma lapu
+    return true;
+  } catch (e) {
+    alert(e.message);
+    if (poga) {
+      poga.disabled = false;
+      poga.textContent = tekstsPirms;
+    }
+    return false;
+  }
+}
+
+// Poga profilā pie melnraksta, kas gaida apmaksu
+function izveidotApmaksasPogu(h) {
+  var poga = document.createElement('button');
+  poga.type = 'button';
+  poga.className = 'izcelt-btn';
+  poga.textContent = 'Apmaksāt un publicēt (' + IEVIETOSANAS_CENA + ')';
+  poga.addEventListener('click', function () {
+    sakumtIevietosanasMaksu(h.id, poga);
+  });
+  return poga;
 }
 
 
@@ -1328,7 +1421,7 @@ document.getElementById('btn-saglabat').addEventListener('click', async function
     lat: izveletaVieta.lat,
     lon: izveletaVieta.lng,
     user_id: lietotajs.id
-  });
+  }).select('id').single();   // saņemam jaunā sludinājuma id, lai varētu sākt maksājumu
 
   if (rezultats.error) {
     // Datubāzes limits (P0001): aizveram logu un parādām paziņojumu ekrāna vidū
@@ -1350,7 +1443,17 @@ document.getElementById('btn-saglabat').addEventListener('click', async function
   document.getElementById('h-kontakti').value = '';
   document.getElementById('h-apraksts').value = '';
   halturaLogs.close();
-  paradiPazinojumu('✓ Sludinājums veiksmīgi pievienots!');
+
+  // Haltūras sludinājums ir melnraksts, līdz tiek samaksāts: atver maksājuma logu
+  var jaunaisId = rezultats.data && rezultats.data.id;
+  if (!jaunaisId) {
+    paradiPazinojumu('Sludinājums saglabāts. Apmaksā to sadaļā "Mans profils", lai to publicētu.', 6000);
+    return;
+  }
+  var pariets = await sakumtIevietosanasMaksu(jaunaisId, null);
+  if (!pariets) {
+    paradiPazinojumu('Sludinājums saglabāts kā melnraksts. Apmaksā to sadaļā "Mans profils", lai to publicētu.', 6000);
+  }
 });
 
 
@@ -1521,8 +1624,12 @@ function izveidotRindu(h) {
   var datums = new Date(h.created_at).toLocaleString('lv-LV');
   var dienas = Math.ceil((new Date(h.expires_at) - new Date()) / 86400000);
   var info = document.createElement('small');
-  info.textContent = 'Pievienots: ' + datums + ' (beigsies pēc ' + dienas + ' d.)';
-  if (h.hidden) info.textContent += ' – PASLĒPTS pēc lietotāju ziņojumiem';
+  if (h.awaiting_payment) {
+    info.textContent = 'Pievienots: ' + datums + ' – GAIDA APMAKSU (kartē vēl nav redzams)';
+  } else {
+    info.textContent = 'Pievienots: ' + datums + ' (beigsies pēc ' + dienas + ' d.)';
+    if (h.hidden) info.textContent += ' – PASLĒPTS pēc lietotāju ziņojumiem';
+  }
 
   var nosaukumsLauks = document.createElement('input');
   nosaukumsLauks.value = h.title;
@@ -1609,7 +1716,7 @@ function izveidotRindu(h) {
     document.createElement('br'), kontaktiLauks,
     document.createElement('br'), aprakstsLauks,
     document.createElement('br'), btnSaglabat, ' ', btnDzest, ' ',
-    izveidotIzceltPogu('gigs', h));
+    h.awaiting_payment ? izveidotApmaksasPogu(h) : izveidotIzceltPogu('gigs', h));
 
   return rinda;
 }
@@ -2179,5 +2286,25 @@ document.querySelectorAll('dialog').forEach(function (logs) {
     setTimeout(ieladetPinus, 8000);
   } else if (rezultats === 'atcelts') {
     paradiPazinojumu('Maksājums atcelts. Nauda netika noņemta.', 3500);
+  }
+})();
+
+
+// ========== HALTŪRAS IEVIETOŠANA: atgriešanās no maksājuma lapas ==========
+// Stripe atgriež lietotāju uz ?ievietots=ok (samaksāts) vai ?ievietots=atcelts (atcelts).
+(function () {
+  var rezultats = new URLSearchParams(window.location.search).get('ievietots');
+  if (!rezultats) return;
+
+  // Notīra adresi, lai paziņojums neatkārtotos, atjaunojot lapu
+  history.replaceState(null, '', window.location.pathname + window.location.hash);
+
+  if (rezultats === 'ok') {
+    paradiPazinojumu('✓ Paldies! Maksājums saņemts, sludinājums tiks publicēts pēc brīža.', 5000);
+    // Stripe paziņo mūsu serverim ar nelielu kavēšanos, tāpēc sludinājumus ielādē vēlreiz
+    setTimeout(ieladetPinus, 3000);
+    setTimeout(ieladetPinus, 8000);
+  } else if (rezultats === 'atcelts') {
+    paradiPazinojumu('Maksājums atcelts. Sludinājums ir saglabāts kā melnraksts sadaļā "Mans profils".', 5000);
   }
 })();

@@ -2103,3 +2103,7 @@ html[data-theme="dark"] .leaflet-control-zoom.leaflet-bar a.leaflet-disabled {
   background: transparent;
   color: #AC90C0;
 }
+
+
+/* ===== Haltūras ievietošanas maksa ===== */
+.maksas-piezime p { margin: 4px 0 0; }
