@@ -143,6 +143,18 @@
     cursor: pointer;
   }
   .vietas-norade:not([hidden]) ~ .rezultatu-karte { visibility: hidden; }
+    .pinu-grupa {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    background: #48245e;
+    color: #fff;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 2px 8px #31143f40;
+    font: bold 15px/1 "DM Sans", sans-serif;
+  }
+  .pinu-grupa:focus-visible { outline: 3px solid #bb91dd; outline-offset: 2px; }
   </style>
 </head>
 
@@ -545,8 +557,9 @@
 
   <!-- Vispirms Leaflet bibliotēka, pēc tam kods -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=viesu-izvele-1"></script>
+<script src="app.js?v=pinu-grupas-1"></script>
 
 </body>
 </html>
