@@ -130,7 +130,7 @@ function kontaktaVeids(teksts) {
 var KONTAKTU_KLUDA = 'Kontaktinformācijai jābūt derīgam tālruņa numuram vai e-pasta adresei.';
 
 // Kontaktinformācijas rinda: e-pastam e-pasta ikona un mailto: saite,
-// tālrunim tālruņa ikona un tel: saite. To izmanto gan haltūru, gan darba meklētāju kartīt��s.
+// tālrunim tālruņa ikona un tel: saite. To izmanto gan haltūru, gan darba meklētāju kartītēs.
 function izveidotKontaktuRindu(kontakti) {
   kontakti = kontakti.trim();
   var veids = kontaktaVeids(kontakti);
