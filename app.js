@@ -92,7 +92,20 @@ function drosiTeksts(teksts) {
 }
 
 // Atsevišķs slānis pin'iem, lai tos var notīrīt un ielādēt no jauna
-var pinuSlanis = L.layerGroup().addTo(karte);
+var pinuSlanis = (L.markerClusterGroup ? L.markerClusterGroup({
+  maxClusterRadius: 44,
+  animate: false,
+  showCoverageOnHover: false,
+  spiderfyDistanceMultiplier: 1.6,
+  iconCreateFunction: function (grupa) {
+    var skaits = grupa.getChildCount();
+    return L.divIcon({
+      className: 'pinu-grupa',
+      html: '<span aria-label="Sludinājumu skaits grupā: ' + skaits + '">' + skaits + '</span>',
+      iconSize: [44, 44]
+    });
+  }
+}) : L.layerGroup()).addTo(karte);
 
 // Pārvērš datumu par tekstu: "Šodien, 14:32", "Vakar, 09:10" vai "12.11.2026., 18:05"
 function formatetLaiku(isoTeksts) {
@@ -2115,7 +2128,11 @@ async function atvertSludinajumu(id, veids) {
   if (!pins) return;
 
   karte.setView(pins.getLatLng(), Math.max(karte.getZoom(), 15), { animate: false });
-  pins.openPopup();
+  if (pinuSlanis.zoomToShowLayer) {
+    pinuSlanis.zoomToShowLayer(pins, function () { pins.openPopup(); });
+  } else {
+    pins.openPopup();
+  }
 }
 
 // Ielasa un parāda favorītu sarakstu profilā
