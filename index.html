@@ -110,6 +110,39 @@
       #mani-logs .profils-tabi { padding: 0 14px; gap: 12px; }
       #mani-logs .profila-karte { padding: 14px; }
     }
+    .vietas-norade:not([hidden]) {
+    position: absolute;
+    z-index: 1001;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    box-sizing: border-box;
+    padding: 8px 10px 8px 16px;
+    border-radius: 14px;
+    background: #3c1955;
+    color: #fff;
+    box-shadow: 0 4px 16px #28113833;
+    font-size: 15px;
+  }
+  .vietas-norade button {
+    flex: none;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 10px;
+    background: #faf5fa;
+    color: #3c1955;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .vietas-norade:not([hidden]) ~ .rezultatu-karte { visibility: hidden; }
   </style>
 </head>
 
@@ -195,6 +228,10 @@
 
   <div class="karte-wrap">
     <div id="karte"></div>
+    <div id="vietas-norade" class="vietas-norade" hidden>
+      <span id="vietas-norades-teksts" role="status"></span>
+      <button id="atcelt-vietas-izveli" type="button" aria-describedby="vietas-norades-teksts">Atcelt</button>
+    </div>
 
     <!-- Saraksta skats: aizstāj karti tajā pašā vietā, kad uzspiež "Saraksts" -->
     <div id="sludinajumu-saraksts" class="sludinajumu-saraksts" hidden></div>
@@ -509,7 +546,7 @@
   <!-- Vispirms Leaflet bibliotēka, pēc tam kods -->
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=profils-2"></script>
+<script src="app.js?v=vietas-izvele"></script>
 
 </body>
 </html>
