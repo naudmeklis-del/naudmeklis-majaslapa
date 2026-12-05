@@ -55,15 +55,24 @@
     }
     #mani-logs .profils-galva {
       margin: 0; padding: 24px; gap: 16px; border-radius: 0;
-      background: repeating-radial-gradient(ellipse at 115% 150%, transparent 0 15px, #b68bcd1f 16px 17px, transparent 18px 26px), #3c1955;
+      background: #3c1955;
     }
     #mani-logs .profils-avatars { width: 58px; height: 58px; border-radius: 20px; background: #e9d8f6; color: #4b2862; font-size: 26px; }
     #mani-logs h3 { margin: 0 0 4px; color: #fff9ff; font-size: 26px; letter-spacing: -.025em; }
     #mani-logs .profils-epasts { color: #ebd9f3; font-weight: normal; overflow-wrap: anywhere; }
     #mani-logs #btn-mani-aizvert {
-      align-self: flex-start; margin-left: auto; flex: none; width: 44px; height: 44px; padding: 0;
-      border-radius: 50%; background: #ffffff19; color: #fff; font-size: 24px;
+      align-self: flex-start; margin-left: auto; flex: none;
+      display: grid; place-items: center; width: 44px; height: 44px;
+      padding: 0; border: 0; border-radius: 0; background: transparent; color: #fff;
     }
+    #mani-logs #btn-mani-aizvert::before,
+    #mani-logs #btn-mani-aizvert::after {
+      content: ""; grid-area: 1 / 1; width: 20px; height: 2px;
+      background: currentColor; transform: rotate(45deg);
+    }
+    #mani-logs #btn-mani-aizvert::after { transform: rotate(-45deg); }
+    #mani-logs #btn-mani-aizvert:hover { color: #e9d8f6; }
+    #mani-logs #btn-mani-aizvert:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
     #mani-logs .profils-tabi { margin: 0; padding: 0 22px; gap: 18px; border-bottom: 1px solid var(--linija); background: var(--virsma); }
     #mani-logs .profils-tab { flex: none; padding: 13px 0 10px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--sekundars); background: transparent; }
     #mani-logs .profils-tab.aktivs { color: var(--teksts); border-color: currentColor; }
@@ -400,7 +409,7 @@
       <h3 id="profils-title" tabindex="-1" autofocus>Mans profils</h3>
       <div class="profils-epasts" id="profils-epasts"></div>
     </div>
-    <button id="btn-mani-aizvert" type="button" aria-label="Aizvērt profilu">×</button>
+    <button id="btn-mani-aizvert" type="button" aria-label="Aizvērt profilu"></button>
   </header>
 
   <div class="profils-tabi" role="group" aria-label="Profila sadaļas">
