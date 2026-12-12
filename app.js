@@ -1910,23 +1910,322 @@ function readAlerts() {
   try { return manaLietotajaId && JSON.parse(localStorage.getItem(alertKey())); }
   catch { return null; }
 }
-function mapPoint() {
-  const p = karte.getCenter();
-  return [Number(p.lat.toFixed(3)),Number(p.lng.toFixed(3))];
+// GeoNames LV, CC BY 4.0. Atlasīti vietvārdi un noapaļoti centru punkti.
+// Meklēšana notiek pārlūkā, arī tad, ja nosaukumu ievada bez diakritiskajām zīmēm.
+const alertPlaces = [
+  ["Aglona", 56.133, 27.007],
+  ["Ainaži", 57.863, 24.359],
+  ["Aizkraukle", 56.605, 25.255],
+  ["Aizkraukles novads", 56.602, 25.252],
+  ["Aizpute", 56.721, 21.602],
+  ["Aknīste", 56.162, 25.748],
+  ["Aloja", 57.767, 24.877],
+  ["Alsunga", 56.982, 21.559],
+  ["Alūksne", 57.422, 27.047],
+  ["Alūksnes novads", 57.417, 27.0],
+  ["Ape", 57.539, 26.693],
+  ["Auce", 56.46, 22.902],
+  ["Augšdaugavas novads", 55.96, 26.345],
+  ["Baldone", 56.745, 24.401],
+  ["Baloži", 56.876, 24.118],
+  ["Balvi", 57.131, 27.266],
+  ["Balvu novads", 57.033, 27.44],
+  ["Bauska", 56.407, 24.187],
+  ["Bauskas novads", 56.5, 24.333],
+  ["Beberbeķi", 56.943, 23.956],
+  ["Berģi", 56.986, 24.299],
+  ["Bolderāja", 57.031, 24.056],
+  ["Brocēni", 56.679, 22.569],
+  ["Bukulti", 57.021, 24.264],
+  ["Cesvaine", 56.968, 26.308],
+  ["Cēsis", 57.312, 25.275],
+  ["Cēsu novads", 57.242, 25.413],
+  ["Dagda", 56.095, 27.537],
+  ["Daugavgrīva", 57.043, 24.036],
+  ["Daugavpils", 55.883, 26.533],
+  ["Dienvidkurzemes novads", 56.536, 21.174],
+  ["Dobele", 56.624, 23.275],
+  ["Dobeles novads", 56.583, 23.167],
+  ["Drabeši", 57.243, 25.277],
+  ["Dreiliņi", 56.944, 24.243],
+  ["Dundaga", 57.505, 22.35],
+  ["Durbe", 56.589, 21.37],
+  ["Dārzciems", 56.946, 24.175],
+  ["Engure", 57.161, 23.225],
+  ["Garkalne", 57.045, 24.42],
+  ["Grobiņa", 56.535, 21.168],
+  ["Gulbene", 57.178, 26.753],
+  ["Gulbenes novads", 57.167, 26.667],
+  ["Iecava", 56.598, 24.208],
+  ["Ikšķile", 56.834, 24.497],
+  ["Ilūkste", 55.978, 26.297],
+  ["Inčukalns", 57.099, 24.686],
+  ["Jaunaglona", 56.161, 27.007],
+  ["Jaunciems", 57.039, 24.174],
+  ["Jaunjelgava", 56.613, 25.083],
+  ["Jaunmārupe", 56.875, 23.939],
+  ["Jaunpils", 56.731, 23.012],
+  ["Jelgava", 56.65, 23.713],
+  ["Jelgavas novads", 56.583, 23.75],
+  ["Jumprava", 56.676, 24.972],
+  ["Jēkabpils", 56.499, 25.857],
+  ["Jēkabpils novads", 56.333, 25.833],
+  ["Jūrmala", 56.968, 23.77],
+  ["Kalnciems", 56.799, 23.615],
+  ["Kalngale", 57.079, 24.159],
+  ["Kandava", 57.041, 22.775],
+  ["Karosta", 56.551, 21.013],
+  ["Kocēni", 57.521, 25.338],
+  ["Koknese", 56.652, 25.436],
+  ["Krustpils", 56.511, 25.861],
+  ["Krāslava", 55.895, 27.168],
+  ["Krāslavas novads", 55.923, 27.32],
+  ["Kuldīga", 56.974, 21.957],
+  ["Kuldīgas novads", 56.833, 22.0],
+  ["Kārsava", 56.784, 27.688],
+  ["Lielvārde", 56.721, 24.807],
+  ["Liepāja", 56.505, 21.011],
+  ["Liezēre", 57.018, 26.064],
+  ["Lieģi", 56.582, 21.334],
+  ["Limbaži", 57.513, 24.719],
+  ["Limbažu novads", 57.583, 24.667],
+  ["Lubāna", 56.904, 26.716],
+  ["Ludza", 56.534, 27.722],
+  ["Ludzas novads", 56.5, 27.75],
+  ["Līgatne", 57.234, 25.041],
+  ["Līvāni", 56.354, 26.176],
+  ["Līvānu novads", 56.371, 26.351],
+  ["Madona", 56.853, 26.217],
+  ["Madonas novads", 56.833, 26.25],
+  ["Matīši", 57.699, 25.159],
+  ["Mazsalaca", 57.863, 25.055],
+  ["Mežaparks", 57.0, 24.16],
+  ["Mežciems", 56.969, 24.234],
+  ["Milzkalne", 56.978, 23.226],
+  ["Mārupe", 56.905, 24.051],
+  ["Mārupes novads", 56.886, 23.959],
+  ["Mērsrags", 57.335, 23.125],
+  ["Mūrmuiža", 57.473, 25.492],
+  ["Naukšēni", 57.883, 25.456],
+  ["Nereta", 56.203, 25.308],
+  ["Nīca", 56.346, 21.064],
+  ["Ogre", 56.816, 24.614],
+  ["Ogres novads", 56.876, 25.103],
+  ["Olaine", 56.796, 23.937],
+  ["Olaines novads", 56.791, 23.948],
+  ["Ozolnieki", 56.69, 23.776],
+  ["Ošupe", 56.853, 26.742],
+  ["Pilsrundāle", 56.425, 23.987],
+  ["Piltene", 57.224, 21.674],
+  ["Piņķi", 56.942, 23.914],
+  ["Pope", 57.398, 21.852],
+  ["Preiļi", 56.294, 26.725],
+  ["Preiļu novads", 56.273, 26.694],
+  ["Priekule", 56.447, 21.59],
+  ["Priekuļi", 57.315, 25.361],
+  ["Pāvilosta", 56.888, 21.186],
+  ["Pļaviņas", 56.618, 25.726],
+  ["Ragaciems", 57.022, 23.496],
+  ["Ragana", 57.181, 24.707],
+  ["Rauna", 57.332, 25.609],
+  ["Riebiņi", 56.343, 26.8],
+  ["Roja", 57.501, 22.809],
+  ["Ropažu novads", 56.966, 24.596],
+  ["Rucava", 56.163, 21.162],
+  ["Rēzekne", 56.51, 27.34],
+  ["Rēzeknes novads", 56.5, 27.167],
+  ["Rīga", 56.946, 24.106],
+  ["Rūjiena", 57.898, 25.332],
+  ["Sabile", 57.046, 22.573],
+  ["Sala", 56.507, 25.764],
+  ["Salacgrīva", 57.753, 24.359],
+  ["Salaspils", 56.86, 24.365],
+  ["Salaspils novads", 56.874, 24.351],
+  ["Saldus", 56.664, 22.488],
+  ["Saldus novads", 56.667, 22.5],
+  ["Saulkrasti", 57.262, 24.415],
+  ["Saulkrastu novads", 57.251, 24.426],
+  ["Seda", 57.65, 25.751],
+  ["Sigulda", 57.154, 24.86],
+  ["Siguldas novads", 57.13, 24.864],
+  ["Silene", 55.753, 26.785],
+  ["Skrunda", 56.677, 22.016],
+  ["Skrīveri", 56.645, 25.121],
+  ["Smiltene", 57.424, 25.902],
+  ["Smiltenes novads", 57.407, 26.011],
+  ["Smārde", 56.954, 23.337],
+  ["Staicele", 57.836, 24.747],
+  ["Stalbe", 57.371, 25.031],
+  ["Stende", 57.145, 22.535],
+  ["Strenči", 57.626, 25.685],
+  ["Subate", 56.006, 25.908],
+  ["Talsi", 57.246, 22.581],
+  ["Talsu novads", 57.333, 22.583],
+  ["Tukuma novads", 56.917, 23.0],
+  ["Tukums", 56.968, 23.156],
+  ["Tērvete", 56.48, 23.389],
+  ["Tīreļi", 56.84, 23.589],
+  ["Ugāle", 57.275, 22.032],
+  ["Ulbroka", 56.936, 24.304],
+  ["Vaiņode", 56.418, 21.854],
+  ["Valdemārpils", 57.371, 22.592],
+  ["Valka", 57.775, 26.01],
+  ["Valkas novads", 57.583, 25.917],
+  ["Valmiera", 57.541, 25.428],
+  ["Valmieras novads", 57.68, 25.39],
+  ["Vangaži", 57.094, 24.545],
+  ["Varakļāni", 56.608, 26.754],
+  ["Vecpiebalga", 57.061, 25.816],
+  ["Vecrīga", 56.95, 24.104],
+  ["Vecumnieki", 56.606, 24.522],
+  ["Ventspils", 57.395, 21.561],
+  ["Ventspils novads", 57.333, 21.833],
+  ["Viesīte", 56.348, 25.555],
+  ["Vilce", 56.42, 23.548],
+  ["Viļaka", 57.185, 27.672],
+  ["Viļāni", 56.553, 26.924],
+  ["Zaķumuiža", 56.97, 24.479],
+  ["Zelmeņi", 56.452, 23.352],
+  ["Zilupe", 56.386, 28.122],
+  ["Ādaži", 57.071, 24.337],
+  ["Ādažu novads", 57.109, 24.379],
+  ["Čiekurkalns", 56.984, 24.173],
+  ["Ēdole", 57.021, 21.691],
+  ["Ērgļi", 56.898, 25.637],
+  ["Ķegums", 56.745, 24.724],
+  ["Ķekava", 56.827, 24.23],
+  ["Ķekavas novads", 56.798, 24.226]
+];
+const foldPlace = text => text.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const placeSearch = alertEl('search');
+let placeName = '', radiusKm = 0, areaMap, circle, dot, locationRequest = 0;
+const radiusButtons = [5,10,25,50,100,0].map(km => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = km ? km + ' km' : 'Visa Latvija';
+  b.value = km;
+  b.onclick = () => {
+    cancelLocation();
+    radiusKm = km;
+    clearSearch();
+    if (!km) { selectedPoint = null; placeName = ''; }
+    showPoint();
+  };
+  alertEl('radius').append(b);
+  return b;
+});
+function cancelLocation() {
+  locationRequest++;
+  alertEl('gps').disabled = false;
+  alertEl('result').textContent = '';
+}
+function clearSearch() {
+  placeSearch.value = '';
+  alertEl('places').replaceChildren();
+}
+function choosePlace(point, name) {
+  cancelLocation();
+  clearSearch();
+  selectedPoint = point.map(n => Number(n.toFixed(3)));
+  placeName = name;
+  if (!radiusKm) radiusKm = 25;
+  showPoint();
 }
 function showPoint() {
-  alertEl('area').hidden = !Number(alertEl('range').value);
-  alertEl('point').textContent = 'Izvēlētā vieta: ' + selectedPoint.join(', ');
+  const area = alertEl('area');
+  area.hidden = !radiusKm;
+  for (const b of radiusButtons) b.setAttribute('aria-pressed', Number(b.value) === radiusKm);
+  alertEl('point').textContent = !radiusKm ? 'Izvēlētā vieta: visa Latvija' :
+    selectedPoint ? 'Izvēlētā vieta: ' + (placeName || selectedPoint.join(', ')) + ' · ' + radiusKm + ' km' :
+    'Izvēlies vietu kartē vai meklē pēc nosaukuma.';
+  if (!radiusKm || !alertsPanel.open || !maniLogs.open) return;
+  requestAnimationFrame(() => {
+    if (!radiusKm || !alertsPanel.open || !maniLogs.open) return;
+    if (!areaMap) {
+      areaMap = L.map('nm-map', {scrollWheelZoom:false, zoomSnap:0.25, minZoom:4, maxZoom:18}).setView(selectedPoint || [56.9,24.6],selectedPoint ? 9 : 6);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      }).addTo(areaMap);
+      areaMap.on('click', e => {
+        const {lat,lng} = e.latlng;
+        choosePlace([lat,lng], '');
+      });
+      if (window.ResizeObserver) new ResizeObserver(() => {
+        if (alertEl('map').clientWidth) areaMap.invalidateSize({animate:false});
+      }).observe(alertEl('map'));
+    }
+    areaMap.invalidateSize({animate:false});
+    if (circle) { circle.remove(); dot.remove(); circle = null; }
+    if (!selectedPoint) {
+      areaMap.fitBounds([[55.65,20.9],[58.1,28.25]],{animate:false});
+      return;
+    }
+    circle = L.circle(selectedPoint,{radius:radiusKm*1000,color:'#7126ad',weight:3,fillOpacity:.18,interactive:false}).addTo(areaMap);
+    dot = L.circleMarker(selectedPoint,{radius:7,color:'white',weight:3,fillColor:'#5c168a',fillOpacity:1,interactive:false}).addTo(areaMap);
+    areaMap.fitBounds(circle.getBounds(),{padding:[16,16],animate:false});
+  });
 }
-alertEl('range').onchange = showPoint;
-alertEl('center').onclick = () => { selectedPoint = mapPoint(); showPoint(); };
+alertsPanel.addEventListener('toggle', () => {
+  if (alertsPanel.open) showPoint();
+  else cancelLocation();
+});
+maniLogs.addEventListener('close',cancelLocation);
+alertEl('pick').onclick = () => {
+  cancelLocation();
+  clearSearch();
+  if (!radiusKm) radiusKm = 25;
+  showPoint();
+  alertEl('area').scrollIntoView({block:'nearest'});
+  requestAnimationFrame(() => alertEl('map').focus({preventScroll:true}));
+};
+alertEl('gps').onclick = () => {
+  cancelLocation();
+  clearSearch();
+  const ticket = locationRequest;
+  const fail = () => {
+    if (ticket !== locationRequest) return;
+    alertEl('gps').disabled = false;
+    showPoint();
+    alertEl('point').textContent += ' Neizdevās noteikt atrašanās vietu. Izvēlies vietu kartē vai meklē pēc nosaukuma.';
+  };
+  if (!navigator.geolocation) return fail();
+  alertEl('gps').disabled = true;
+  alertEl('point').textContent = 'Nosakām atrašanās vietu…';
+  navigator.geolocation.getCurrentPosition(({coords}) => {
+    if (ticket === locationRequest) choosePlace([coords.latitude, coords.longitude], 'Mana atrašanās vieta');
+  },fail,{timeout:12000,maximumAge:60000});
+};
+placeSearch.oninput = () => {
+  cancelLocation();
+  const results = alertEl('places');
+  results.replaceChildren();
+  const term = foldPlace(placeSearch.value);
+  if (!term) return;
+  const found = alertPlaces.filter(([name]) => foldPlace(name).includes(term))
+    .sort(([a],[b]) => foldPlace(a).indexOf(term) - foldPlace(b).indexOf(term) || a.localeCompare(b,'lv'));
+  if (!found.length) results.textContent = 'Vieta nav atrasta. Izvēlies punktu kartē.';
+  for (const [name,lat,lon] of found.slice(0,8)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = name;
+    b.onclick = () => { choosePlace([lat,lon],name); alertEl('pick').focus({preventScroll:true}); };
+    results.append(b);
+  }
+};
+placeSearch.onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); alertEl('places').querySelector('button')?.click(); }
+  if (e.key === 'Escape' && placeSearch.value) { e.preventDefault(); clearSearch(); }
+};
 function showAlerts() {
   const prefs = readAlerts();
   alertEl('state').textContent = prefs ? 'Ieslēgti' : 'Izslēgti';
   alertEl('off').hidden = !prefs;
   alertEl('save').textContent = prefs ? 'Saglabāt izmaiņas' : 'Ieslēgt paziņojumus';
-  alertEl('range').value = prefs?.km || 0;
-  selectedPoint = prefs?.point || mapPoint();
+  cancelLocation();
+  clearSearch();
+  radiusKm = prefs?.km || 0;
+  selectedPoint = prefs?.point || null;
+  placeName = prefs?.name || '';
   showPoint();
   for (const box of alertEl('cats').querySelectorAll('input')) box.checked = !prefs || prefs.categories.includes(box.value);
   alertEl('result').textContent = '';
@@ -1973,8 +2272,18 @@ alertEl('save').onclick = () => {
     alertEl('result').textContent = 'Izvēlies vismaz vienu kategoriju.';
     return;
   }
-  const km = Number(alertEl('range').value);
-  const prefs = {km,point:km ? selectedPoint : null,categories,unread:[],seen:[]};
+  const km = radiusKm;
+  if (alertEl('gps').disabled || placeSearch.value.trim() || (km && !selectedPoint)) {
+    alertEl('result').textContent = 'Vispirms apstiprini vietu, izvēloties to sarakstā vai kartē.';
+    alertEl('point').scrollIntoView({block:'nearest'});
+    return;
+  }
+  const prefs = {km,point:km ? selectedPoint : null,name:km ? placeName : '',categories,unread:[],seen:[]};
+  const previous = readAlerts();
+  if (previous) prefs.unread = previous.unread.filter(id => {
+    const row = visasHalturas.find(h => String(h.id) === id);
+    return !row || matchesAlert(row,prefs);
+  });
   prefs.seen = [...new Set([...(readAlerts()?.seen || []), ...visasHalturas.filter(h => matchesAlert(h,prefs)).map(h => String(h.id))])];
   try {
     localStorage.setItem(alertKey(),JSON.stringify(prefs));
@@ -2032,6 +2341,7 @@ document.getElementById('btn-mani').addEventListener('click', function () {
   showAlerts();
   alertsPanel.open = !!alertEl('inbox').querySelector('button');
   maniLogs.showModal();
+  showPoint();
   ieladetManus();
 });
 document.getElementById('btn-mani-aizvert').addEventListener('click', function () {
