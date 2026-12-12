@@ -1654,6 +1654,16 @@ document.getElementById('btn-s-atcelt').addEventListener('click', function () {
   if (pagaiduPins) karte.removeLayer(pagaiduPins);
 });
 
+// Esošajam 30 dienu termiņam pieskaita divus kalendāros mēnešus UTC.
+// Ja mērķa mēnesī nav šī datuma, izmanto tā pēdējo dienu.
+function seviTermins(tagad = Date.now()) {
+  const beigas = new Date(tagad + 30 * 86400000);
+  const diena = beigas.getUTCDate();
+  beigas.setUTCMonth(beigas.getUTCMonth() + 3, 0);
+  beigas.setUTCDate(Math.min(diena, beigas.getUTCDate()));
+  return beigas.toISOString();
+}
+
 var publiceSevi = false;
 document.getElementById('s-noteikumi').addEventListener('change', function () {
   document.getElementById('btn-s-saglabat').disabled = publiceSevi || !this.checked;
@@ -1706,6 +1716,7 @@ document.getElementById('btn-s-saglabat').addEventListener('click', async functi
     }
 
     var rezultats = await sb.from('seekers').insert({
+      expires_at: seviTermins(),
       first_name: vards,
       last_name: uzvards === '' ? null : uzvards,
       contact: kontakti,
