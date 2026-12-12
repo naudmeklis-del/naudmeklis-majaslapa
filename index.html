@@ -165,6 +165,71 @@
       }
     }
   </style>
+<style>
+  dialog:not(#mani-logs) h3 { padding-right: 36px; }
+  dialog button.nm-close, .leaflet-container .sludinajuma-popup a.leaflet-popup-close-button {
+    position: absolute; top: 4px; right: 4px; display: grid; place-items: center;
+    width: 44px; height: 44px; padding: 0; margin: 0; border: 0;
+    background: transparent !important; color: #3c1955; box-shadow: none;
+  }
+  html[data-theme="dark"] dialog button.nm-close,
+  html[data-theme="dark"] .leaflet-container .sludinajuma-popup a.leaflet-popup-close-button { color: #eedcff; }
+  .sludinajuma-popup .leaflet-popup-close-button span { display: none; }
+  .sludinajuma-popup .popup-galva { padding-right: 30px; }
+  :is(.nm-close, .sludinajuma-popup .leaflet-popup-close-button)::before,
+  :is(.nm-close, .sludinajuma-popup .leaflet-popup-close-button)::after {
+    content: ""; grid-area: 1 / 1; width: 20px; height: 2px;
+    background: currentColor; transform: rotate(45deg);
+  }
+  :is(.nm-close, .sludinajuma-popup .leaflet-popup-close-button)::after { transform: rotate(-45deg); }
+  .nm-close:hover, .sludinajuma-popup .leaflet-popup-close-button:hover { opacity: .7; }
+  #f-kategorijas .chip { gap: 8px; padding-inline: 10px; }
+  #f-kategorijas svg { flex: none; width: 18px; height: 18px; }
+  #f-kategorijas .chip-teksts { overflow-wrap: anywhere; }
+  .nm-term { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+  .nm-term.soon { color: #944607; }
+  html[data-theme="dark"] .nm-term.soon { color: #ffc184; }
+  #pazinojums-centra, dialog [id$="-zinojums"]:not(:empty) {
+    --ink: #96263b; --paper: #fff1f3; --sign: "!";
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+    background: var(--paper); color: var(--ink); border-radius: 14px;
+    border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+    font-size: 14px; font-weight: 600; line-height: 1.4; text-align: left;
+    box-sizing: border-box; overflow-wrap: anywhere;
+  }
+  #pazinojums-centra.ok, dialog [id$="-zinojums"].ok:not(:empty) {
+    --ink: #146044; --paper: #ebfaf2; --sign: "✓";
+  }
+  #pazinojums-centra.info, dialog [id$="-zinojums"].info:not(:empty) {
+    --ink: #492164; --paper: #f7efff; --sign: "i";
+  }
+  #pazinojums-centra::before, dialog [id$="-zinojums"]:not(:empty)::before {
+    content: var(--sign); display: grid; place-items: center; flex: none;
+    width: 22px; height: 22px; border-radius: 50%; color: white; background: var(--ink);
+  }
+  #pazinojums-centra {
+    inset: auto auto max(22px,env(safe-area-inset-bottom)) 50%; margin: 0;
+    width: max-content; max-width: min(420px, 92vw); transform: translate(-50%, 10px);
+    box-shadow: 0 6px 26px #240e4130;
+  }
+  #pazinojums-centra.redzams { transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog {
+      opacity: 0; translate: 0 10px;
+      transition: opacity .18s, translate .18s, display .18s allow-discrete, overlay .18s allow-discrete;
+    }
+    dialog[open] { opacity: 1; translate: none; }
+    dialog::backdrop {
+      opacity: 0; transition: opacity .18s, display .18s allow-discrete, overlay .18s allow-discrete;
+    }
+    dialog[open]::backdrop { opacity: 1; }
+    @starting-style {
+      dialog[open] { opacity: 0; translate: 0 10px; }
+      dialog[open]::backdrop { opacity: 0; }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) { #pazinojums-centra { transition: none; } }
+</style>
 </head>
 
 <body>
@@ -457,7 +522,7 @@
     <button id="btn-s-saglabat" disabled>Publicēt</button>
     <button id="btn-s-atcelt">Atcelt</button>
   </div>
-  <p id="s-zinojums"></p>
+  <p id="s-zinojums" role="alert"></p>
 </dialog>
 
 <dialog id="mani-logs" aria-labelledby="profils-title">
@@ -544,7 +609,7 @@
     <button id="btn-z-sutit">Nosūtīt</button>
     <button id="btn-z-atcelt">Atcelt</button>
   </div>
-  <p id="z-zinojums"></p>
+  <p id="z-zinojums" role="alert"></p>
 </dialog>
 
 <!-- Maksājuma apstiprinājums -->
@@ -570,5 +635,98 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="app.js?v=apmaksa-1212b"></script>
 
+<script>
+(() => {
+  const closeActions = {
+    'auth-logs': 'btn-aizvert', 'pievienot-izvele-logs': 'btn-izvele-atcelt',
+    'haltura-logs': 'btn-atcelt', 'sevi-logs': 'btn-s-atcelt',
+    'dzest-konta-logs': 'btn-dzest-atcelt', 'zinot-logs': 'btn-z-atcelt',
+    'maksajuma-logs': 'btn-maksajuma-atcelt'
+  };
+  for (const [id, action] of Object.entries(closeActions)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'nm-close';
+    button.setAttribute('aria-label', 'Aizvērt');
+    button.onclick = () => document.getElementById(action).click();
+    document.getElementById(id).append(button);
+  }
+
+  const paths = {
+    'Dārza darbi': 'M3 21h18M12 21v-6Q12 8 3 8q0 8 9 7M12 15q0-12 9-12 0 9-9 9',
+    'Malka un pagalms': 'M8 6h13M8 12h13M8 18h13M2 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M2 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M2 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+    'Sniega tīrīšana': 'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 11l4-2-1-4M18 19l-1-4 4-2M3 13l4 2-1 4M18 5l-1 4 4 2',
+    'Pārvākšana un nešana': 'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 4l9 5',
+    'Uzkopšana': 'M10 4l2 7 7 2-7 2-2 7-2-7-6-2 6-2zM19 2v6M16 5h6',
+    'Sīki remonti': 'M21 5l-5 5-3-3 5-5a6 6 0 0 0-8 8l-8 8 4 4 8-8a6 6 0 0 0 7-9Z',
+    'Dzīvnieku pieskatīšana': 'M5 18q7-15 14 0c1 6-5 2-7 2s-8 4-7-2ZM2 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M18 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+    'Citi': 'M12 2l5 8H7zM3 14h7v7H3zM14 18a4 4 0 1 0 8 0 4 4 0 1 0-8 0'
+  };
+  document.querySelectorAll('#f-kategorijas .chip').forEach(chip => {
+    const d = paths[chip.querySelector('.chip-teksts').textContent];
+    if (d && !chip.querySelector('.chip-ikona')) chip.insertAdjacentHTML('afterbegin',
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="' + d + '"/></svg>');
+  });
+
+  if (typeof izveidotKartiti !== 'function') return;
+  const units = [[86400000,'diena','dienas'], [3600000,'stunda','stundas'], [60000,'minūte','minūtes']];
+  function refresh(el) {
+    const left = Number(el.dataset.expiry) - Date.now();
+    const [unit, single, plural] = units.find(([ms]) => left >= ms) || units[2];
+    const n = Math.floor(left / unit);
+    const one = n % 10 === 1 && n % 100 !== 11;
+    const label = left <= 0 ? 'Termiņš beidzies' : n < 1 ? 'Atlicis mazāk par minūti' :
+      (one ? 'Atlikusi ' : 'Atlikušas ') + n + ' ' + (one ? single : plural);
+    el.classList.toggle('soon', left < 86400000);
+    el.querySelector('span').textContent = label;
+  }
+  function withExpiry(create) {
+    return function(record, ...args) {
+      const card = create(record, ...args);
+      const expiry = Date.parse(record.expires_at);
+      if (!Number.isFinite(expiry) || record.awaiting_payment) return card;
+      const time = document.createElement('time');
+      time.className = 'nm-term';
+      time.dateTime = new Date(expiry).toISOString();
+      time.title = new Date(expiry).toLocaleString('lv-LV');
+      time.dataset.expiry = expiry;
+      time.innerHTML = IKONA_LAIKS + '<span></span>';
+      refresh(time);
+      card.sakne.querySelector('.popup-apakseja').before(time);
+      return card;
+    };
+  }
+  izveidotKartiti = withExpiry(izveidotKartiti);
+  izveidotMeklejaKartiti = withExpiry(izveidotMeklejaKartiti);
+  karte.on('popupopen', e => e.popup.getElement().querySelectorAll('.nm-term').forEach(refresh));
+  setInterval(() => document.querySelectorAll('.nm-term').forEach(refresh), 60000);
+
+  const toast = document.getElementById('pazinojums-centra') || document.createElement('div');
+  toast.id = 'pazinojums-centra';
+  toast.classList.add('pazinojums-centra');
+  toast.setAttribute('role','status');
+  document.body.append(toast);
+  const notify = paradiPazinojumu;
+  paradiPazinojumu = function(message, duration) {
+    const ok = /^(✓|Saglabāts!|Paldies!|Tavs konts ir izdzēsts)/.test(message);
+    const info = /^(Atver maksājuma|Pēc maksājuma|Maksājums atcelts|Sludinājums saglabāts|Pārbaudi melnrakstu)/.test(message);
+    toast.classList.toggle('ok', ok);
+    toast.classList.toggle('info', info);
+    const parent = document.querySelector('dialog[open]:last-of-type') || document.querySelector('dialog[open]') || document.body;
+    if (toast.parentNode !== parent) parent.append(toast);
+    notify(String(message).replace(/^✓\s*/, ''), duration || (ok ? 3000 : 5000));
+  };
+  if (toast.classList.contains("redzams")) paradiPazinojumu(toast.textContent, 5000);
+  const toggleFavorite = pargretFavoritu;
+  pargretFavoritu = async function(id, type) {
+    const changed = await toggleFavorite(id, type);
+    if (changed) {
+      const saved = manaFavoriti.has(type + ":" + id);
+      paradiPazinojumu(saved ? "✓ Pievienots favorītiem" : "✓ Noņemts no favorītiem");
+    }
+    return changed;
+  };
+})();
+</script>
 </body>
 </html>
