@@ -230,6 +230,32 @@
   }
   @media (prefers-reduced-motion: reduce) { #pazinojums-centra { transition: none; } }
 </style>
+<style>
+  .nm-pay {
+    display:grid; grid-template-columns: repeat(2, minmax(0,1fr));
+    gap:7px; margin:0 0 12px; text-align:left;
+  }
+  .nm-pay strong { grid-column:1/-1; font-size:16px; }
+  html body .nm-pay button {
+    margin:0; width:100%; min-height:46px; padding:8px 4px; box-sizing:border-box;
+    font-family:inherit; font-size:15px; font-weight:600; line-height:1.25;
+    white-space:normal; overflow-wrap:anywhere; cursor:pointer;
+    border-radius:12px; background:#f6effb; color:#3c1955; border:1px solid #dfcfe9;
+  }
+  html body .nm-pay button:hover { border-color:#834dac; }
+  html body .nm-pay button[aria-pressed="true"] { background:#482061; border-color:#482061; color:white; }
+  .nm-pay button[aria-pressed="true"]::before { content:"✓ "; }
+  .nm-pay button:focus-visible { outline:3px solid #a477cc; outline-offset:2px; }
+  html[data-theme="dark"] .nm-pay button { background:#382649; color:#fff; border-color:#846898; }
+  html[data-theme="dark"] .nm-pay button[aria-pressed="true"] { background:#e2c3ff; color:#321349; }
+  html body dialog :is(#h-cena,input[name="price"])[readonly] {
+    background:#edeaf0; color:#514859; opacity:1; cursor:default; font-weight:600;
+  }
+  html[data-theme="dark"] body dialog :is(#h-cena,input[name="price"])[readonly] {
+    background:#443e4c; color:#f3eef7;
+  }
+  #filtri-panel input:disabled { opacity:.5; cursor:not-allowed; }
+</style>
 </head>
 
 <body>
@@ -633,7 +659,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=apmaksa-1212b"></script>
+<script src="app.js?v=samaksa-1212c"></script>
 
 <script>
 (() => {
