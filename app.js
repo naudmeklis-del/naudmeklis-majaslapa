@@ -263,12 +263,7 @@ function izveidotKartiti(h, ipasibas) {
 
   var cenaZime = document.createElement('div');
   cenaZime.className = 'popup-cena';
-  if (h.price === null || h.price === undefined || h.price === '') {
-    cenaZime.textContent = 'Cena pēc vienošanās';
-  } else {
-    var c = Number(h.price);
-    cenaZime.textContent = '€' + (Number.isInteger(c) ? c : c.toFixed(2));
-  }
+  cenaZime.textContent = samaksasSumma(h);
   zimes.appendChild(cenaZime);
 
   if (h.category) {
@@ -287,10 +282,11 @@ function izveidotKartiti(h, ipasibas) {
   sakne.appendChild(attalumaRinda);
 
   // 4. Apraksts
-  if (h.description) {
+  const description = samaksaNo(h).text;
+  if (description) {
     var aprakstsEl = document.createElement('div');
     aprakstsEl.className = 'popup-apraksts';
-    aprakstsEl.textContent = h.description;
+    aprakstsEl.textContent = description;
     sakne.appendChild(aprakstsEl);
   }
 
@@ -719,6 +715,122 @@ async function ieladetPinus() {
 }
 
 // Atlasa haltūras pēc filtriem un uzliek pin'us kartē
+// Samaksas veids ir daļa no sludinājuma. Cena paliek skaitlis vai null.
+// Pārnesama teksta norāde arī klientiem, kas vēl neattēlo likmi pie cenas.
+const samaksasVeidi = {
+  job: 'Par visu darbu', hour: 'Par stundu', day: 'Par dienu', agree: 'Pēc vienošanās'
+};
+const likmesBeigas = /(?:^|\n\n)\[Samaksa: (par stundu|par dienu)\]$/;
+function samaksaNo(h) {
+  const text = h.description || '';
+  if (h.price == null || h.price === '') return {type:'agree', text};
+  const match = text.match(likmesBeigas);
+  if (!match) return {type:'job', text};
+  return {type:match[1] === 'par stundu' ? 'hour' : 'day', text:text.slice(0, match.index)};
+}
+function samaksasSumma(h) {
+  const type = samaksaNo(h).type;
+  if (type === 'agree') return samaksasVeidi.agree;
+  return Number(h.price).toLocaleString('lv-LV', {minimumFractionDigits: Number.isInteger(Number(h.price)) ? 0 : 2, maximumFractionDigits: 2}) +
+    ({job:' €', hour:' €/h', day:' €/dienā'})[type];
+}
+
+function samaksasPogas(anchor, filter, change) {
+  const group = document.createElement('div');
+  group.className = 'nm-pay';
+  group.setAttribute('role','group');
+  group.setAttribute('aria-label','Samaksas veids');
+  const label = document.createElement('strong');
+  label.textContent = 'Samaksas veids';
+  group.append(label);
+  function set(type) {
+    group.dataset.type = type;
+    group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.value === type));
+  }
+  for (const [key, title] of Object.entries(samaksasVeidi)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.value = key;
+    button.textContent = title;
+    button.onclick = () => {
+      const type = filter && group.dataset.type === key ? '' : key;
+      set(type);
+      change(type);
+    };
+    group.append(button);
+  }
+  anchor.before(group);
+  return set;
+}
+
+function samaksasLauks(input, description) {
+  let amount = '';
+  let type;
+  const label = input.closest('label');
+  const set = samaksasPogas(label || input, false, next => {
+    if (type !== 'agree') amount = input.value;
+    show(next);
+  });
+  function show(next) {
+    type = next;
+    set(type);
+    const agree = type === 'agree';
+    input.type = agree ? 'text' : 'number';
+    input.readOnly = agree;
+    input.required = !agree;
+    if (!agree) { input.min = '0'; input.step = '0.01'; }
+    input.value = agree ? samaksasVeidi.agree : amount;
+    const caption = ({job:'Cena par visu darbu (€)', hour:'Cena par stundu (€)', day:'Cena par dienu (€)', agree:'Cena'})[type];
+    input.setAttribute('aria-label',caption);
+    input.placeholder = caption;
+    if (label) label.firstChild.textContent = caption;
+  }
+  function load(record) {
+    const pay = samaksaNo(record);
+    amount = record.price == null ? '' : String(record.price);
+    description.value = pay.text;
+    show(pay.type);
+  }
+  function read() {
+    if (type !== 'agree' && !input.reportValidity()) return null;
+    const text = description.value.trim();
+    const tag = type === 'hour' || type === 'day' ? '[Samaksa: ' + samaksasVeidi[type].toLowerCase() + ']' : '';
+    if (type === 'job' && likmesBeigas.test(text)) {
+      description.setCustomValidity('Noņem samaksas norādi kvadrātiekavās apraksta beigās un izvēlies samaksas veidu ar pogām.');
+      description.reportValidity();
+      description.setCustomValidity('');
+      return null;
+    }
+    const full = [text, tag].filter(Boolean).join('\n\n');
+    if (full.length > description.maxLength) {
+      description.setCustomValidity('Saīsini aprakstu par ' + (full.length - description.maxLength) + ' rakstzīmēm, lai pietiktu vietas samaksas veidam.');
+      description.reportValidity();
+      description.setCustomValidity('');
+      return null;
+    }
+    return {price:type === 'agree' ? null : input.valueAsNumber, description:full || null};
+  }
+  return {load, read};
+}
+
+const jaunaSamaksa = samaksasLauks(document.getElementById('h-cena'), document.getElementById('h-apraksts'));
+jaunaSamaksa.load({});
+let samaksasFiltrs = '';
+function mainitSamaksasFiltru(type) {
+  samaksasFiltrs = type;
+  for (const id of ['f-min','f-max','f-apmaksatas']) {
+    const control = document.getElementById(id);
+    control.disabled = type === 'agree';
+    if (control.disabled) {
+      if (control.type === 'checkbox') control.checked = false;
+      else control.value = '';
+    }
+  }
+  pielietotFiltrus();
+}
+const atzimetSamaksu = samaksasPogas(document.querySelector('.cena-rinda').parentElement, true, mainitSamaksasFiltru);
+atzimetSamaksu('');
+
 function pielietotFiltrus() {
   var meklet = document.getElementById('f-meklet').value.trim().toLowerCase();
   var min = document.getElementById('f-min').value;
@@ -729,10 +841,11 @@ function pielietotFiltrus() {
   var rodiMeklejus = document.getElementById('f-rodit-mekletajus').checked;
 
   var atlasitas = !rodiPiedavajumus ? [] : visasHalturas.filter(function (h) {
+    if (samaksasFiltrs && samaksaNo(h).type !== samaksasFiltrs) return false;
 
     // Meklēšana nosaukumā un aprakstā
     if (meklet !== '') {
-      var teksts = (h.title + ' ' + (h.description || '')).toLowerCase();
+      var teksts = (h.title + ' ' + (samaksaNo(h).text || '')).toLowerCase();
       if (teksts.indexOf(meklet) === -1) return false;
     }
 
@@ -752,7 +865,7 @@ function pielietotFiltrus() {
 
   // Darba meklētājiem nav kategorijas un cenas, tāpēc, kamēr kāds no šiem filtriem
   // ir aktīvs, viņi netiek rādīti. Meklēšana darbojas pēc vārda un apraksta.
-  var kategorijaVaiCenaAktiva = izveletasKategorijas.length > 0 ||
+  var kategorijaVaiCenaAktiva = !!samaksasFiltrs || izveletasKategorijas.length > 0 ||
     min !== '' || max !== '' || tikaiApmaksatas;
 
   var atlasitiMeklejie = (!rodiMeklejus || kategorijaVaiCenaAktiva) ? [] :
@@ -1460,9 +1573,9 @@ document.getElementById('btn-saglabat').addEventListener('click', async function
   }
   var nosaukums = document.getElementById('h-nosaukums').value.trim();
   var kategorija = document.getElementById('h-kategorija').value;
-  var cena = document.getElementById('h-cena').value;
+
   var kontakti = document.getElementById('h-kontakti').value.trim();
-  var apraksts = document.getElementById('h-apraksts').value.trim();
+
 
   if (nosaukums === '') {
     halturasKluda('Ieraksti nosaukumu.');
@@ -1477,6 +1590,8 @@ document.getElementById('btn-saglabat').addEventListener('click', async function
     return;
   }
 
+  const pay = jaunaSamaksa.read();
+  if (!pay) return;
   if (saglabaHalturu) return;
   saglabaHalturu = true;
   var sakumaTeksts = this.textContent;
@@ -1496,9 +1611,9 @@ document.getElementById('btn-saglabat').addEventListener('click', async function
     var rezultats = await sb.from('gigs').insert({
       title: nosaukums,
       category: kategorija,
-      price: cena === '' ? null : Number(cena),
+      price: pay.price,
       contact: kontakti,
-      description: apraksts === '' ? null : apraksts,
+      description: pay.description,
       lat: izveletaVieta.lat,
       lon: izveletaVieta.lng,
       user_id: lietotajs.id
@@ -1512,9 +1627,9 @@ document.getElementById('btn-saglabat').addEventListener('click', async function
     if (pagaiduPins) karte.removeLayer(pagaiduPins);
 
     document.getElementById('h-nosaukums').value = '';
-    document.getElementById('h-cena').value = '';
+    jaunaSamaksa.load({});
     document.getElementById('h-kontakti').value = '';
-    document.getElementById('h-apraksts').value = '';
+
     halturaLogs.close();
     var id = rezultats.data && rezultats.data.id;
     paradiPazinojumu('Atver maksājuma lapu…', 10000);
@@ -1735,6 +1850,7 @@ function izveidotProfilaKarti(tabula, ieraksts) {
     grupa.hidden = grupa.dataset.lauki !== tabula;
     grupa.querySelectorAll('input, select').forEach(function (lauks) { lauks.disabled = grupa.hidden; });
   });
+  const payEditor = irHaltura ? samaksasLauks(lauki.price, lauki.description) : null;
   if (irHaltura) {
     var kategorijuSaraksts = new Set(kategorijas);
     if (ieraksts.category) kategorijuSaraksts.add(ieraksts.category);
@@ -1744,7 +1860,7 @@ function izveidotProfilaKarti(tabula, ieraksts) {
   function atjaunotKarti() {
     karte.querySelector('.profila-kategorija').textContent = irHaltura ? ieraksts.category || 'Haltūra' : 'Darba meklētājs';
     karte.querySelector('h4').textContent = irHaltura ? ieraksts.title : [ieraksts.first_name, ieraksts.last_name].filter(Boolean).join(' ');
-    karte.querySelector('.profila-apraksts').textContent = ieraksts.description || '';
+    karte.querySelector('.profila-apraksts').textContent = irHaltura ? samaksaNo(ieraksts).text : ieraksts.description || '';
 
     var atlikusasDienas = Math.ceil((new Date(ieraksts.expires_at) - Date.now()) / 86400000);
     var statuss = karte.querySelector('.profila-statuss');
@@ -1761,9 +1877,8 @@ function izveidotProfilaKarti(tabula, ieraksts) {
     var samaksa = karte.querySelector('.profila-samaksa');
     samaksa.hidden = !irHaltura;
     if (irHaltura) {
-      var irCena = ieraksts.price != null && ieraksts.price !== '';
-      samaksa.querySelector('strong').textContent = irCena ? Number(ieraksts.price).toLocaleString('lv-LV') + ' €' : '';
-      samaksa.querySelector('span').textContent = irCena ? 'par darbu' : 'Samaksa pēc vienošanās';
+      samaksa.querySelector('strong').textContent = samaksasSumma(ieraksts);
+      samaksa.querySelector('span').textContent = samaksaNo(ieraksts).type === 'job' ? 'par visu darbu' : '';
     }
   }
 
@@ -1775,6 +1890,7 @@ function izveidotProfilaKarti(tabula, ieraksts) {
       forma.querySelectorAll('[name]:enabled').forEach(function (lauks) {
         lauks.value = ieraksts[lauks.name] == null ? '' : ieraksts[lauks.name];
       });
+      if (payEditor) payEditor.load(ieraksts);
       forma.querySelector('[name]:enabled').focus();
     }
   }
@@ -1792,8 +1908,9 @@ function izveidotProfilaKarti(tabula, ieraksts) {
     if (irHaltura) {
       dati.title = lauki.title.value.trim();
       dati.category = lauki.category.value;
-      dati.price = lauki.price.value === '' ? null : lauki.price.valueAsNumber;
-      dati.description = dati.description || null;
+      const pay = payEditor.read();
+      if (!pay) return;
+      Object.assign(dati, pay);
     } else {
       dati.first_name = lauki.first_name.value.trim();
       dati.last_name = lauki.last_name.value.trim() || null;
@@ -1935,7 +2052,8 @@ document.getElementById('btn-notirit').addEventListener('click', function () {
   document.querySelectorAll('.chip').forEach(function (c) {
     c.classList.remove('aktivs');
   });
-  pielietotFiltrus();
+  atzimetSamaksu('');
+  mainitSamaksasFiltru('');
 });
 
 // Telefonā: poga "Filtri" atver un aizver paneli
