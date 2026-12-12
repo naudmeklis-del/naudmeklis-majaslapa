@@ -1439,8 +1439,9 @@ document.getElementById('btn-atcelt').addEventListener('click', function () {
   if (pagaiduPins) karte.removeLayer(pagaiduPins);
 });
 
+var saglabaHalturu = false;
 document.getElementById('h-noteikumi').addEventListener('change', function () {
-  document.getElementById('btn-saglabat').disabled = !this.checked;
+  document.getElementById('btn-saglabat').disabled = saglabaHalturu || !this.checked;
 });
 document.getElementById('btn-saglabat').addEventListener('click', async function () {
   if (!document.getElementById('h-noteikumi').checked) {
@@ -1466,34 +1467,51 @@ document.getElementById('btn-saglabat').addEventListener('click', async function
     return;
   }
 
-  var sesija = await sb.auth.getSession();
-  var lietotajs = sesija.data.session.user;
+  if (saglabaHalturu) return;
+  saglabaHalturu = true;
+  this.disabled = true;
+  try {
+    var sesija = await sb.auth.getSession();
+    if (!sesija.data.session) {
+      hZinojums.textContent = 'Lai publicētu sludinājumu, pieslēdzies vēlreiz.';
+      return;
+    }
+    var lietotajs = sesija.data.session.user;
 
-  var rezultats = await sb.from('gigs').insert({
-    title: nosaukums,
-    category: kategorija,
-    price: cena === '' ? null : Number(cena),
-    contact: kontakti,
-    description: apraksts === '' ? null : apraksts,
-    lat: izveletaVieta.lat,
-    lon: izveletaVieta.lng,
-    user_id: lietotajs.id
-  });
+    var rezultats = await sb.from('gigs').insert({
+      title: nosaukums,
+      category: kategorija,
+      price: cena === '' ? null : Number(cena),
+      contact: kontakti,
+      description: apraksts === '' ? null : apraksts,
+      lat: izveletaVieta.lat,
+      lon: izveletaVieta.lng,
+      user_id: lietotajs.id
+    }).select('id').single();
 
-  if (rezultats.error) {
-    hZinojums.textContent = latviskaKluda(rezultats.error);
-    return;
+    if (rezultats.error) {
+      hZinojums.textContent = latviskaKluda(rezultats.error);
+      return;
+    }
+
+    if (pagaiduPins) karte.removeLayer(pagaiduPins);
+
+    document.getElementById('h-nosaukums').value = '';
+    document.getElementById('h-cena').value = '';
+    document.getElementById('h-kontakti').value = '';
+    document.getElementById('h-apraksts').value = '';
+    halturaLogs.close();
+    var id = rezultats.data && rezultats.data.id;
+    if (!id || !(await sakumtIevietosanasMaksu(id, null))) {
+      paradiPazinojumu('Sludinājums saglabāts kā melnraksts. Apmaksu vari turpināt sadaļā “Mans profils”.', 6000);
+    }
+  } catch (kluda) {
+    if (halturaLogs.open) hZinojums.textContent = latviskaKluda(kluda);
+    else paradiPazinojumu('Pārbaudi melnrakstu sadaļā “Mans profils”, lai turpinātu apmaksu.', 6000);
+  } finally {
+    saglabaHalturu = false;
+    this.disabled = !document.getElementById('h-noteikumi').checked;
   }
-
-  if (pagaiduPins) karte.removeLayer(pagaiduPins);
-  ieladetPinus();   // pārlādē visus pin'us no datubāzes
-
-  document.getElementById('h-nosaukums').value = '';
-  document.getElementById('h-cena').value = '';
-  document.getElementById('h-kontakti').value = '';
-  document.getElementById('h-apraksts').value = '';
-  halturaLogs.close();
-  paradiPazinojumu('✓ Sludinājums veiksmīgi pievienots!');
 });
 
 
@@ -2304,5 +2322,23 @@ document.querySelectorAll('dialog').forEach(function (logs) {
     setTimeout(ieladetPinus, 8000);
   } else if (rezultats === 'atcelts') {
     paradiPazinojumu('Maksājums atcelts. Nauda netika noņemta.', 3500);
+  }
+})();
+
+// Atgriešanās pēc haltūras ievietošanas maksājuma
+(function () {
+  var rezultats = new URLSearchParams(window.location.search).get('ievietots');
+  if (!rezultats) return;
+
+  // Notīra adresi, lai paziņojums neatkārtotos, atjaunojot lapu
+  history.replaceState(null, '', window.location.pathname + window.location.hash);
+
+  if (rezultats === 'ok') {
+    paradiPazinojumu('Pēc maksājuma apstiprināšanas sludinājums parādīsies kartē.', 5000);
+    // Stripe paziņo mūsu serverim ar nelielu kavēšanos, tāpēc sludinājumus ielādē vēlreiz
+    setTimeout(ieladetPinus, 3000);
+    setTimeout(ieladetPinus, 8000);
+  } else if (rezultats === 'atcelts') {
+    paradiPazinojumu('Maksājums atcelts. Sludinājums ir saglabāts kā melnraksts sadaļā "Mans profils".', 5000);
   }
 })();
