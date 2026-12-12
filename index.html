@@ -423,6 +423,121 @@
 
 </div>
 
+<style>
+  #nm-install {
+    flex:none; box-sizing:border-box; width:min(440px,calc(100% - 20px));
+    margin:9px auto; padding:14px; border-radius:18px; color:white;
+    background:#3c1955; box-shadow:0 4px 16px #28113830;
+  }
+  #nm-install[hidden], #nm-install [hidden],
+  body:has(dialog[open], #vietas-norade:not([hidden]), #filtri-panel.atverts, #karte .leaflet-popup) #nm-install { display:none; }
+  #nm-install .install-intro { display:flex; align-items:center; gap:12px; }
+  #nm-install img { width:46px; height:46px; border-radius:12px; background:#fff; }
+  #nm-install strong { font-size:17px; line-height:1.2; }
+  #nm-install p { margin:4px 0 0; font-size:14px; line-height:1.35; color:#f0e2fa; }
+  #nm-install .install-actions { display:flex; gap:8px; margin-top:12px; }
+  #nm-install button { display:flex; align-items:center; justify-content:center; gap:7px; margin:0;
+    padding:8px; min-height:44px; border-radius:12px; border:1px solid #c7a6dd;
+    font:inherit; font-weight:700; color:white; background:transparent; flex:1; cursor:pointer; }
+  #nm-install #nm-install-now { flex:1.45; color:#3c1955; background:#fff; border-color:white; }
+  #nm-install button:focus-visible { outline:3px solid #ffdc80; outline-offset:2px; }
+  #nm-install svg { flex:none; width:19px; height:19px; vertical-align:middle; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+  #nm-install ol { margin:10px 0 0; padding-left:22px; font-size:15px; line-height:1.5; }
+  @media(max-height:520px) { #nm-install { display:none; } }
+  @media(max-width:350px) { #nm-install .install-intro { gap:8px; } #nm-install strong { font-size:16px; } }
+</style>
+<aside id="nm-install" hidden aria-labelledby="nm-install-title">
+  <div class="install-intro">
+    <img alt="" src="/naudmeklislogobezteksta.png" width="46" height="46">
+    <div><strong id="nm-install-title">Uzstādi Naudmekli telefonā</strong>
+      <p>Atver karti no sākuma ekrāna un saņem ziņas par jaunām haltūrām.</p>
+    </div>
+  </div>
+  <div id="nm-install-guide" hidden aria-live="polite">
+    <ol id="nm-apple-guide">
+      <li>Atver naudmeklis.com pārlūkā Safari.</li>
+      <li>Spied <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10H4v12h16V10h-4M12 15V2m-5 5 5-5 5 5"/></svg> “Kopīgot”.</li>
+      <li>Izvēlies <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 12h10M12 7v10"/></svg> “Pievienot sākuma ekrānam” un spied “Pievienot”.</li>
+    </ol>
+    <p id="nm-android-guide">Atver pārlūka izvēlni ⋮ un izvēlies “Pievienot sākuma ekrānam” vai “Instalēt lietotni”. Ja šādas izvēles nav, atver naudmeklis.com pārlūkā Chrome.</p>
+  </div>
+  <div class="install-actions">
+    <button type="button" id="nm-install-now" aria-controls="nm-install-guide">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
+      <span>Uzstādīt</span>
+    </button>
+    <button type="button" id="nm-install-later">Vēlāk</button>
+  </div>
+</aside>
+<script>
+(() => {
+  const apple = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!apple && !/Android/i.test(navigator.userAgent)) return;
+  const panel = document.getElementById('nm-install');
+  const now = document.getElementById('nm-install-now');
+  const guide = document.getElementById('nm-install-guide');
+  const mode = matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: fullscreen)');
+  const key = 'nm-install-v1';
+  let promptEvent, dismissed = false;
+  function remember(value) {
+    dismissed = true;
+    panel.hidden = true;
+    try { localStorage.setItem(key,value); } catch {}
+  }
+  function postpone() { remember(String(Date.now() + 7 * 86400000)); }
+  function refresh() {
+    let saved;
+    try { saved = localStorage.getItem(key); } catch {}
+    panel.hidden = dismissed || mode.matches || !!navigator.standalone ||
+      saved === 'installed' || Number(saved) > Date.now();
+  }
+  function toggleGuide() {
+    guide.hidden = !guide.hidden;
+    now.querySelector('span').textContent = guide.hidden ? 'Uzstādīt' : 'Paslēpt';
+    now.setAttribute('aria-expanded',String(!guide.hidden));
+  }
+  document.getElementById('nm-apple-guide').hidden = !apple;
+  document.getElementById('nm-android-guide').hidden = apple;
+  document.getElementById('nm-install-later').onclick = postpone;
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    promptEvent = event;
+    // Atkārtoti piedāvā instalēšanu, ja lietotne ir atinstalēta.
+    try {
+      if (localStorage.getItem(key) === 'installed') localStorage.removeItem(key);
+    } catch {}
+    if (!guide.hidden) toggleGuide();
+    refresh();
+  });
+  window.addEventListener('appinstalled', () => { promptEvent = null; remember('installed'); });
+  window.addEventListener('storage', e => { if (e.key === key) refresh(); });
+  window.addEventListener('pageshow',refresh);
+  mode.addEventListener?.('change',refresh);
+  now.onclick = async () => {
+    if (!promptEvent) return toggleGuide();
+    const event = promptEvent;
+    promptEvent = null;
+    now.disabled = true;
+    try {
+      await event.prompt();
+      const choice = await event.userChoice;
+      if (choice.outcome === 'accepted') remember('installed');
+      else postpone();
+    } catch { if (guide.hidden) toggleGuide(); }
+    finally { now.disabled = false; }
+  };
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(() => {
+      if (window.karte?.invalidateSize && document.getElementById('karte').clientHeight)
+        window.karte.invalidateSize({animate:false,pan:false});
+    }).observe(document.getElementById('karte'));
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  refresh();
+})();
+</script>
+
 <footer class="footer">
   <a href="par-mums.html">Par mums</a>
   <a href="kontakti.html">Kontakti</a>
