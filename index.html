@@ -256,6 +256,35 @@
   }
   #filtri-panel input:disabled { opacity:.5; cursor:not-allowed; }
 </style>
+<style>
+  .popup-apakseja { flex-wrap:wrap; gap:5px 10px; }
+  .popup-apakseja .popup-rinda { flex:1 0 100%; }
+  html body .popup-apakseja .nm-share {
+    display:inline-flex; align-items:center; gap:6px; margin:0; border:0;
+    border-radius:11px; color:#45205f; background:#f3eafb; padding:9px 12px;
+    min-height:40px; font-size:14px; font-weight:600; cursor:pointer;
+  }
+  html body .popup-apakseja .nm-share:hover { background:#e4d1f6; }
+  #nm-alerts { margin:14px 16px 0; padding:12px; background:var(--fons); color:var(--teksts); border:1px solid var(--linija); border-radius:14px; font-size:15px; }
+  #nm-alerts summary { cursor:pointer; font-weight:700; line-height:1.6; }
+  #nm-state { display:inline-block; font-size:13px; font-weight:500; margin-left:6px; color:var(--sekundars); }
+  #nm-alerts fieldset { border:0; padding:0; margin:12px 0; min-width:0; }
+  #nm-alerts legend, #nm-alerts label[for] { font-weight:600; }
+  #nm-cats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr)); gap:4px; }
+  #nm-cats label { display:flex; align-items:center; gap:8px; min-height:40px; cursor:pointer; }
+  #nm-cats input { width:20px; height:20px; margin:0; padding:0; flex:none; accent-color:#512774; }
+  #nm-range { display:block; width:100%; margin-top:6px; }
+  #nm-alerts button, #nm-share-dialog button:not(.nm-close) { min-height:44px; margin:0; border-radius:12px; font-size:15px; white-space:normal; overflow-wrap:anywhere; }
+  #nm-alerts output:not(:empty), #nm-share-dialog output:not(:empty) { display:block; margin-top:10px; }
+  .nm-actions { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  .nm-actions button { flex:auto; }
+  #nm-inbox:not(:empty) { display:grid; gap:6px; margin-top:10px; }
+  #nm-inbox button { text-align:left; }
+  #nm-share-dialog input { box-sizing:border-box; width:100%; }
+  #btn-mani[data-news]::after { content:attr(data-news); margin-left:5px; background:#ffdf88; color:#341346; border-radius:12px; padding:2px 6px; }
+  .nm-views:not(:empty) { display:block; font-size:14px; color:var(--sekundars); margin-bottom:10px; }
+  #nm-alerts [hidden],#nm-share-dialog [hidden] { display:none; }
+</style>
 </head>
 
 <body>
@@ -373,7 +402,17 @@
   <a href="datu-dzesana.html">Datu dzēšana</a>
 </footer>
 
-  <dialog id="auth-logs">
+  <dialog id="nm-share-dialog" aria-labelledby="nm-share-title">
+  <h3 id="nm-share-title">Dalīties ar sludinājumu</h3>
+  <button type="button" class="nm-close" aria-label="Aizvērt" onclick="this.closest('dialog').close()"></button>
+  <input readonly aria-label="Sludinājuma saite">
+  <div class="nm-actions">
+    <button type="button" class="nm-copy">Kopēt saiti</button>
+    <button type="button" class="nm-native">Sūtīt lietotnē</button>
+  </div>
+  <output role="status"></output>
+</dialog>
+<dialog id="auth-logs">
 
   <!-- 1. skats: PIESLĒGŠANĀS (atveras pirmais) -->
   <section id="auth-login-skats">
@@ -562,6 +601,28 @@
     <button id="btn-mani-aizvert" type="button" aria-label="Aizvērt profilu"></button>
   </header>
 
+  <details id="nm-alerts">
+    <summary>Paziņojumi par haltūrām <span id="nm-state"></span></summary>
+    <div id="nm-inbox" aria-live="polite"></div>
+    <p>Jaunas haltūras redzēsi šajā pārlūkā, kamēr lapa ir atvērta vai nākamreiz, kad ienāksi.</p>
+    <fieldset><legend>Kategorijas</legend><div id="nm-cats"></div></fieldset>
+    <label for="nm-range">Attālums no izvēlētās vietas</label>
+    <select id="nm-range">
+      <option value="0">Visa Latvija</option><option value="5">5 km</option>
+      <option value="10">10 km</option><option value="25">25 km</option>
+      <option value="50">50 km</option><option value="100">100 km</option>
+    </select>
+    <div id="nm-area" hidden>
+      <p>Pārvieto kartes centru uz vēlamo vietu un atver profilu vēlreiz, lai izvēlētos citu vietu.</p>
+      <button type="button" id="nm-center">Izmantot kartes centru</button>
+      <output id="nm-point"></output>
+    </div>
+    <div class="nm-actions">
+      <button type="button" id="nm-save">Ieslēgt paziņojumus</button>
+      <button type="button" id="nm-off" hidden>Izslēgt</button>
+    </div>
+    <output id="nm-result" role="status"></output>
+  </details>
   <div class="profils-tabi" role="group" aria-label="Profila sadaļas">
     <button type="button" class="profils-tab aktivs" id="tab-sludinajumi" aria-pressed="true" aria-controls="panelis-sludinajumi">Mani sludinājumi <span id="profils-skaits"></span></button>
     <button type="button" class="profils-tab" id="tab-favoriti" aria-pressed="false" aria-controls="panelis-favoriti">Favorīti <span id="favoriti-skaits"></span></button>
@@ -660,7 +721,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=sevi-termins-1212d"></script>
+<script src="app.js?v=jaunumi-1212f"></script>
 
 <script>
 (() => {

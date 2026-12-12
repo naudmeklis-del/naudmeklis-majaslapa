@@ -240,6 +240,106 @@ function izveidotZvaigzni(id, veids = 'haltura') {
 
 // Sludinājuma kartīte. To izmanto gan logs uz pin'a, gan favorītu saraksts profilā.
 // h ir sludinājuma ieraksts no datubāzes; ipasibas.popup = true rāda arī "Ziņot".
+// Koplietošanas saitē iekļaujam tikai sludinājuma veidu un identifikatoru.
+function shareButton(kind, id) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'nm-share';
+  button.innerHTML = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 11 6-4m-6 6 6 4"/></svg> Dalīties';
+  button.onclick = event => {
+    event.stopPropagation();
+    const url = new URL(location.pathname, location.origin);
+    url.searchParams.set('sludinajums', kind + ':' + id);
+    const dialog = document.getElementById('nm-share-dialog');
+    const input = dialog.querySelector('input');
+    const native = dialog.querySelector('.nm-native');
+    const status = dialog.querySelector('output');
+    input.value = url.href;
+    status.textContent = '';
+    native.hidden = !navigator.share;
+    native.onclick = async () => {
+      try {
+        await navigator.share({title:'Naudmeklis', url:url.href});
+        dialog.close();
+      } catch (e) {
+        if (e.name !== 'AbortError') status.textContent = 'Izmanto pogu “Kopēt saiti”.';
+      }
+    };
+    dialog.querySelector('.nm-copy').onclick = async () => {
+      input.focus();
+      input.select();
+      try {
+        await navigator.clipboard.writeText(url.href);
+        status.textContent = 'Saite nokopēta!';
+      } catch {
+        status.textContent = 'Saite iezīmēta. Izvēlies “Kopēt” ierīces izvēlnē.';
+      }
+    };
+    dialog.showModal();
+  };
+  return button;
+}
+
+let sharedListing = new URLSearchParams(location.search).get('sludinajums');
+function openSharedListing() {
+  if (!sharedListing) return;
+  const match = /^(haltura|meklejs):([a-zA-Z0-9_-]{1,80})$/.exec(sharedListing);
+  sharedListing = null;
+  if (!match) return paradiPazinojumu('Nederīga sludinājuma saite.');
+  const [,kind,id] = match;
+  const rows = kind === 'haltura' ? visasHalturas : visiMeklejie;
+  const row = rows.find(r => String(r.id) === id && isPublicListing(r));
+  if (row) atvertSludinajumu(row.id,kind);
+  else paradiPazinojumu('Šis sludinājums vairs nav pieejams.');
+}
+function isPublicListing(row) {
+  return !row.hidden && !row.awaiting_payment && Date.parse(row.expires_at) > Date.now();
+}
+
+// Skaitītāju atgriež tikai autoram. Atkārtotus skatījumus pārbauda arī serveris.
+const viewTimes = new Map();
+let guestId;
+let viewsUnavailable = false;
+async function listingView(kind,row,output) {
+  if (row.awaiting_payment || typeof sb.rpc !== 'function' || viewsUnavailable) return;
+  const ref = String(row.id);
+  const key = [manaLietotajaId,kind,ref].join(':');
+  if (!output) {
+    if (!isPublicListing(row) || row.user_id === manaLietotajaId ||
+        Date.now() - (viewTimes.get(key) || 0) < 1800000) return;
+    viewTimes.set(key,Date.now());
+  }
+  try {
+    if (!manaLietotajaId && !output && !guestId) {
+      guestId = crypto.randomUUID();
+      try {
+        guestId = sessionStorage.getItem('nm-view') || guestId;
+        sessionStorage.setItem('nm-view',guestId);
+      } catch {}
+    }
+    const {data,error} = await sb.rpc('nm_view',{k:kind,ref,guest:output || manaLietotajaId ? null : guestId});
+    if (error) {
+      if (error.code === 'PGRST202') viewsUnavailable = true;
+      throw error;
+    }
+    if (output && data != null) output.textContent = 'Skatījumi: ' + Number(data).toLocaleString('lv-LV');
+  } catch { viewTimes.delete(key); }
+}
+
+// Sarakstā skaitām tikai vismaz sekundi redzamas kartītes.
+const listViews = new WeakMap();
+const listObserver = window.IntersectionObserver && new IntersectionObserver(entries => {
+  for (const {target, isIntersecting, intersectionRatio} of entries) {
+    const item = listViews.get(target);
+    if (!item) continue;
+    clearTimeout(item.timer);
+    if (isIntersecting && intersectionRatio >= .4) item.timer = setTimeout(() => {
+      if (target.isConnected && !document.hidden && esosaisSkats === 'saraksts' &&
+          !document.querySelector('dialog[open]')) listingView(item.kind,item.row);
+    },1000);
+  }
+}, {threshold:[.4]});
+
 function izveidotKartiti(h, ipasibas) {
   var sakne = document.createElement('div');
   sakne.className = 'popup-karte';
@@ -306,6 +406,7 @@ function izveidotKartiti(h, ipasibas) {
     laiksEl.querySelector('.popup-laiks').textContent = laiksTeksts;
   }
   apaksa.appendChild(laiksEl);
+  apaksa.appendChild(shareButton('haltura', h.id));
 
   if (ipasibas && ipasibas.popup) {
     var btnZinot = document.createElement('button');
@@ -350,6 +451,7 @@ function pievienotPinu(h) {
 
   // Kad logs atveras: atjauno attālumu un zvaigznītes stāvokli
   pins.on('popupopen', function () {
+    listingView('haltura', h);
     kartite.atjaunotAttalumu();
     kartite.zvaigzne.atjaunot();
   });
@@ -407,6 +509,7 @@ function izveidotMeklejaKartiti(m, raditZinosanu = true) {
     laiksEl.querySelector('.popup-laiks').textContent = laiksTeksts;
   }
   apaksa.appendChild(laiksEl);
+  apaksa.appendChild(shareButton('meklejs', m.id));
 
   var btnZinot = document.createElement('button');
   btnZinot.type = 'button';
@@ -445,6 +548,7 @@ function pievienotMeklejaPinu(m) {
 
   pinuMarkeri['meklejs:' + m.id] = pins;
   pins.on('popupopen', function () {
+    listingView('meklejs', m);
     kartite.atjaunotAttalumu();
     kartite.zvaigzne.atjaunot();
   });
@@ -683,6 +787,7 @@ async function ieladetPinus() {
   // Pieslēgtie redz arī kontaktus, nepieslēgtie ne
   var sesijaPinam = await sb.auth.getSession();
   var pieslegtsPinam = !!sesijaPinam.data.session;
+  if (pedejaisPieslegts === null) manaLietotajaId = sesijaPinam.data.session?.user.id || null;
 
   var rezultats = await sb.from('gigs')
     .select(pieslegtsPinam ? '*' : GIGS_PUBLISKIE)
@@ -710,8 +815,10 @@ async function ieladetPinus() {
   } else {
     visiMeklejie = meklejuRez.data;
   }
+  checkAlerts(visasHalturas);
   atjaunotKategorijuSkaitu();       // uzliek skaitļus uz kategoriju pogām
-  pielietotFiltrus();               // un parādām to, kas atbilst filtriem
+  pielietotFiltrus();
+  openSharedListing();
 }
 
 // Atlasa haltūras pēc filtriem un uzliek pin'us kartē
@@ -925,6 +1032,7 @@ var pedejaisAtlasitais = { halturas: [], meklejie: [], nekasNeIzvelets: false };
 function atjaunotSarakstu() {
   if (esosaisSkats !== 'saraksts') return;
 
+  if (listObserver) listObserver.disconnect();
   sarakstaVieta.textContent = '';
   sarakstaKartites = [];
 
@@ -975,6 +1083,10 @@ function atjaunotSarakstu() {
     }
     kaste.appendChild(kartite.sakne);
     sarakstaVieta.appendChild(kaste);
+    if (listObserver) {
+      listViews.set(kaste, {kind:ieraksts.veids, row:ieraksts.dati});
+      listObserver.observe(kaste);
+    }
 
     sarakstaKartites.push(kartite);
   });
@@ -1391,6 +1503,12 @@ var pedejaisPieslegts = null;   // lai zinātu, vai pieslēgšanās stāvoklis t
 
 sb.auth.onAuthStateChange(function (notikums, sesija) {
   var pieslegts = sesija !== null;
+  if (manaLietotajaId !== (sesija?.user.id || null)) {
+    setTimeout(() => {
+      if (!manaLietotajaId) maniLogs.close();
+      showAlerts();
+    },0);
+  }
   manaLietotajaId = pieslegts ? sesija.user.id : null;
 
   // Lietotājs atvēra paroles atjaunošanas saiti no e-pasta: parādām jaunas paroles logu
@@ -1403,7 +1521,7 @@ sb.auth.onAuthStateChange(function (notikums, sesija) {
     epastsApstiprinats = false;
     setTimeout(function () { paradiPazinojumu('✓ E-pasts apstiprināts! Tu esi pieslēdzies.', 4000); }, 0);
   }
-  if (visasHalturas.length > 0 || visiMeklejie.length > 0) pielietotFiltrus();   // pārzīmē pin'us, lai savi sludinājumi iegūtu dzelteno apmali
+  if (notikums !== 'INITIAL_SESSION' && (visasHalturas.length > 0 || visiMeklejie.length > 0)) pielietotFiltrus();   // pārzīmē pin'us, lai savi sludinājumi iegūtu dzelteno apmali
 
   // Kontakti ir redzami tikai pieslēgtiem, tāpēc pieslēdzoties vai izejot sludinājumus ielādē no jauna
   // (setTimeout, lai neizsauktu Supabase tieši šajā funkcijā)
@@ -1774,6 +1892,132 @@ var kategorijas = [
   'Citi'
 ];
 
+// Iestatījumi un jaunumu saraksts ir lokāli katram kontam šajā pārlūkā.
+const alertsPanel = document.getElementById('nm-alerts');
+const alertEl = name => document.getElementById('nm-' + name);
+let selectedPoint, alertBusy = false;
+const alertTitles = new Map();
+for (const category of kategorijas) {
+  const label = document.createElement('label');
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.value = category;
+  label.append(box,category);
+  alertEl('cats').append(label);
+}
+function alertKey() { return 'nm-alerts-v1:' + manaLietotajaId; }
+function readAlerts() {
+  try { return manaLietotajaId && JSON.parse(localStorage.getItem(alertKey())); }
+  catch { return null; }
+}
+function mapPoint() {
+  const p = karte.getCenter();
+  return [Number(p.lat.toFixed(3)),Number(p.lng.toFixed(3))];
+}
+function showPoint() {
+  alertEl('area').hidden = !Number(alertEl('range').value);
+  alertEl('point').textContent = 'Izvēlētā vieta: ' + selectedPoint.join(', ');
+}
+alertEl('range').onchange = showPoint;
+alertEl('center').onclick = () => { selectedPoint = mapPoint(); showPoint(); };
+function showAlerts() {
+  const prefs = readAlerts();
+  alertEl('state').textContent = prefs ? 'Ieslēgti' : 'Izslēgti';
+  alertEl('off').hidden = !prefs;
+  alertEl('save').textContent = prefs ? 'Saglabāt izmaiņas' : 'Ieslēgt paziņojumus';
+  alertEl('range').value = prefs?.km || 0;
+  selectedPoint = prefs?.point || mapPoint();
+  showPoint();
+  for (const box of alertEl('cats').querySelectorAll('input')) box.checked = !prefs || prefs.categories.includes(box.value);
+  alertEl('result').textContent = '';
+  renderInbox(prefs);
+}
+function renderInbox(prefs) {
+  const inbox = alertEl('inbox');
+  inbox.replaceChildren();
+  const ids = prefs?.unread || [];
+  const profile = document.getElementById('btn-mani');
+  if (ids.length) profile.dataset.news = ids.length;
+  else delete profile.dataset.news;
+  if (!prefs) return;
+  const title = document.createElement('strong');
+  title.textContent = ids.length ? 'Jaunas haltūras (' + ids.length + ')' : 'Jaunu haltūru vēl nav.';
+  inbox.append(title);
+  for (const id of ids) {
+    const row = visasHalturas.find(h => String(h.id) === id);
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.textContent = row?.title || alertTitles.get(id) || 'Skatīt haltūru kartē';
+    link.onclick = async () => {
+      const current = readAlerts();
+      if (!current) return;
+      current.unread = current.unread.filter(x => x !== id);
+      localStorage.setItem(alertKey(),JSON.stringify(current));
+      renderInbox(current);
+      if (!row) await ieladetPinus();
+      const fresh = visasHalturas.find(h => String(h.id) === id && isPublicListing(h));
+      if (fresh) atvertSludinajumu(fresh.id,'haltura');
+      else paradiPazinojumu('Šis sludinājums vairs nav pieejams.');
+    };
+    inbox.append(link);
+  }
+}
+function matchesAlert(row,prefs) {
+  return row.user_id !== manaLietotajaId && isPublicListing(row) &&
+    prefs.categories.includes(row.category) &&
+    (!prefs.km || karte.distance(prefs.point,[row.lat,row.lon]) <= prefs.km * 1000);
+}
+alertEl('save').onclick = () => {
+  const categories = Array.from(alertEl('cats').querySelectorAll(':checked'), b => b.value);
+  if (!categories.length) {
+    alertEl('result').textContent = 'Izvēlies vismaz vienu kategoriju.';
+    return;
+  }
+  const km = Number(alertEl('range').value);
+  const prefs = {km,point:km ? selectedPoint : null,categories,unread:[],seen:[]};
+  prefs.seen = [...new Set([...(readAlerts()?.seen || []), ...visasHalturas.filter(h => matchesAlert(h,prefs)).map(h => String(h.id))])];
+  try {
+    localStorage.setItem(alertKey(),JSON.stringify(prefs));
+    showAlerts();
+    alertEl('result').textContent = 'Paziņojumi ieslēgti. Iestatījumi saglabāti.';
+  } catch { alertEl('result').textContent = 'Pārlūks neļauj saglabāt iestatījumus.'; }
+};
+alertEl('off').onclick = () => {
+  localStorage.removeItem(alertKey());
+  showAlerts();
+  alertEl('result').textContent = 'Paziņojumi izslēgti.';
+};
+function checkAlerts(rows) {
+  const prefs = readAlerts();
+  if (!prefs) return;
+  alertTitles.clear();
+  for (const row of rows) alertTitles.set(String(row.id), row.title);
+  const ids = rows.filter(h => matchesAlert(h,prefs)).map(h => String(h.id));
+  const added = ids.filter(id => !prefs.seen.includes(id));
+  prefs.unread = [...added,...prefs.unread.filter(id => ids.includes(id))];
+  prefs.seen = ids;
+  try { localStorage.setItem(alertKey(),JSON.stringify(prefs)); } catch { return; }
+  renderInbox(prefs);
+  if (added.length) {
+    paradiPazinojumu('✓ Jaunas haltūras (' + added.length + ') sadaļā “Mans profils”',6000);
+    if (maniLogs.open) alertsPanel.open = true;
+  }
+}
+async function pollAlerts() {
+  if (document.hidden || alertBusy || !readAlerts()) return;
+  alertBusy = true;
+  const key = alertKey();
+  try {
+    const {data,error} = await sb.from('gigs').select('id,title,user_id,category,lat,lon,expires_at,hidden,awaiting_payment').eq('hidden',false);
+    if (!error && key === alertKey()) checkAlerts(data);
+  } catch {
+    // Atkārtojam pārbaudi nākamajā ciklā, saglabājot nelasītos paziņojumus.
+  } finally { alertBusy = false; }
+}
+setInterval(pollAlerts,60000);
+document.addEventListener('visibilitychange',pollAlerts);
+window.addEventListener('storage',e => { if (e.key === alertKey()) showAlerts(); });
+
 // Aizpilda kategoriju izvēlni logā "Pievienot haltūru"
 var hKategorijaIzvelne = document.getElementById('h-kategorija');
 kategorijas.forEach(function (k) {
@@ -1785,6 +2029,8 @@ kategorijas.forEach(function (k) {
 document.getElementById('btn-mani').addEventListener('click', function () {
   document.getElementById('favoriti-skaits').textContent = manaFavoriti.size;
   rodiProfilaTabu('sludinajumi');
+  showAlerts();
+  alertsPanel.open = !!alertEl('inbox').querySelector('button');
   maniLogs.showModal();
   ieladetManus();
 });
@@ -1855,6 +2101,14 @@ function izveidotProfilaKarti(tabula, ieraksts) {
   var dzest = forma.querySelector('.profila-dzest');
   var darbibas = karte.querySelector('.profila-darbibas');
   var gaidaApmaksu = irHaltura && ieraksts.awaiting_payment;
+  if (!gaidaApmaksu) {
+    const kind = irHaltura ? 'haltura' : 'meklejs';
+    const views = document.createElement('span');
+    views.className = 'nm-views';
+    darbibas.before(views);
+    listingView(kind,ieraksts,views);
+    if (isPublicListing(ieraksts)) darbibas.append(shareButton(kind,ieraksts.id));
+  }
   darbibas.prepend(gaidaApmaksu ? izveidotApmaksasPogu(ieraksts) : izveidotIzceltPogu(tabula, ieraksts));
 
   forma.querySelectorAll('[data-lauki]').forEach(function (grupa) {
