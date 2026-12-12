@@ -1490,6 +1490,7 @@ document.getElementById('newpass-forma').addEventListener('submit', async functi
 });
 
 document.getElementById('btn-iziet').addEventListener('click', async function () {
+  try { await stopDevice(); } catch { paradiPazinojumu('Pārbaudi paziņojumu atļauju pārlūkā.'); }
   await sb.auth.signOut();
 });
 
@@ -2266,7 +2267,130 @@ function matchesAlert(row,prefs) {
     prefs.categories.includes(row.category) &&
     (!prefs.km || karte.distance(prefs.point,[row.lat,row.lon]) <= prefs.km * 1000);
 }
-alertEl('save').onclick = () => {
+// Ierīces abonements ir atsevišķa izvēle. Atļauju prasa tikai pēc pogas nospiešanas.
+const deviceButton = alertEl('device');
+const deviceStatus = alertEl('push-status');
+const deviceOwner = 'nm-device-owner-v1';
+let deviceReady, deviceBusy = false, deviceVersion = 0;
+const supportsPush = window.isSecureContext && 'serviceWorker' in navigator &&
+  'PushManager' in window && 'Notification' in window;
+async function pushApi(action, subscription, prefs) {
+  const {data,error} = await sb.functions.invoke('naudmeklis-push', {body:{
+    action, subscription:subscription?.toJSON(), prefs:prefs && {
+      categories:prefs.categories, km:prefs.km, point:prefs.point
+    }
+  }});
+  if (error || !(action === 'key' ? data?.key : data?.ok)) throw new Error('push');
+  return data;
+}
+function hasDevice() {
+  try { return !!manaLietotajaId && localStorage.getItem(deviceOwner) === manaLietotajaId; }
+  catch { return false; }
+}
+async function prepareDevice() {
+  if (deviceBusy) return;
+  const version = ++deviceVersion;
+  deviceButton.hidden = true;
+  deviceReady = null;
+  if (!manaLietotajaId || !alertsPanel.open || !maniLogs.open) return;
+  if (!supportsPush) {
+    deviceStatus.textContent = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1)
+      ? 'iPhone vai iPad ierīcē ar iOS 16.4 vai jaunāku versiju Safari izvēlnē “Kopīgot” izvēlies “Pievienot sākuma ekrānam”. Tad atver Naudmekli no jaunās ikonas.'
+      : 'Šis pārlūks neatbalsta ierīces paziņojumus. Ziņas joprojām vari skatīt profilā.';
+    return;
+  }
+  if (!readAlerts()) {
+    deviceStatus.textContent = 'Vispirms saglabā paziņojumu iestatījumus augstāk.';
+    return;
+  }
+  if (Notification.permission === 'denied' && !hasDevice()) {
+    deviceStatus.textContent = 'Pārlūka vietnes iestatījumos atļauj paziņojumus un atver profilu vēlreiz.';
+    return;
+  }
+  deviceStatus.textContent = 'Pārbaudām pieejamību…';
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js',{scope:'/'});
+    await navigator.serviceWorker.ready;
+    if (version !== deviceVersion) return;
+    if (hasDevice()) {
+      const current = await reg.pushManager.getSubscription();
+      if (version !== deviceVersion) return;
+      if (current) {
+        deviceReady = {reg, current};
+        deviceButton.textContent = 'Izslēgt šajā ierīcē';
+        deviceButton.hidden = false;
+        deviceStatus.textContent = Notification.permission==='granted' ? 'Paziņojumi ierīcē ieslēgti.' : 'Pārlūkā paziņojumi ir bloķēti.';
+        return;
+      }
+      localStorage.removeItem(deviceOwner);
+    }
+    const {key} = await pushApi('key');
+    if (version !== deviceVersion) return;
+    const bytes = atob(key.replace(/-/g,'+').replace(/_/g,'/').padEnd(88,'='));
+    if (bytes.length!==65) throw new Error('key');
+    deviceReady = {reg,key:Uint8Array.from(bytes,c=>c.charCodeAt(0))};
+    deviceButton.textContent = 'Ieslēgt šajā ierīcē';
+    deviceButton.hidden = false;
+    deviceStatus.textContent = 'Pēc ieslēgšanas apstiprini atļauju pārlūkā.';
+  } catch {
+    if (version===deviceVersion) deviceStatus.textContent = 'Ierīces paziņojumi pašlaik nav pieejami. Paziņojumi profilā turpina darboties.';
+  }
+}
+async function stopDevice() {
+  if (!hasDevice()) return;
+  const reg = supportsPush && await navigator.serviceWorker.getRegistration('/');
+  const sub = await reg?.pushManager.getSubscription();
+  if (sub) {
+    let removed = false;
+    try { await pushApi('remove',sub); removed=true; } catch {}
+    try { await sub.unsubscribe(); } catch { if (!removed) throw new Error('unsubscribe'); }
+    if (!removed) paradiPazinojumu('Abonements apturēts pārlūkā. Servera datu dzēšanu neizdevās apstiprināt.',6000);
+  }
+  localStorage.removeItem(deviceOwner);
+  deviceReady = null;
+  deviceVersion++;
+}
+deviceButton.onclick = async () => {
+  if (!deviceReady || deviceBusy) return;
+  deviceBusy = true;
+  deviceButton.disabled = alertEl('save').disabled = alertEl('off').disabled = true;
+  const owner = manaLietotajaId;
+  const {reg,key,current} = deviceReady;
+  let sub;
+  try {
+    if (current) {
+      await stopDevice();
+      deviceStatus.textContent = 'Paziņojumi šajā ierīcē izslēgti.';
+      deviceButton.hidden = true;
+    } else {
+      const permission = await Notification.requestPermission();
+      if (permission!=='granted') {
+        deviceStatus.textContent = 'Atļauja nav piešķirta. Vari to mainīt pārlūka iestatījumos.';
+        return;
+      }
+      if (!owner || owner!==manaLietotajaId || !readAlerts() || !maniLogs.open) return;
+      sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:key});
+      if (owner!==manaLietotajaId) throw new Error('account');
+      await pushApi('save',sub,readAlerts());
+      if (owner!==manaLietotajaId) throw new Error('account');
+      localStorage.setItem(deviceOwner,owner);
+      deviceReady = {reg,current:sub};
+      deviceButton.textContent = 'Izslēgt šajā ierīcē';
+      deviceStatus.textContent = 'Paziņojumi ierīcē ieslēgti.';
+    }
+  } catch {
+    if (sub) await sub.unsubscribe().catch(()=>{});
+    deviceStatus.textContent = 'Neizdevās mainīt ierīces paziņojumus. Mēģini vēlreiz.';
+  } finally {
+    deviceBusy = false;
+    deviceButton.disabled = alertEl('save').disabled = alertEl('off').disabled = false;
+    if (current && !hasDevice()) prepareDevice();
+  }
+};
+alertsPanel.addEventListener('toggle',prepareDevice);
+maniLogs.addEventListener('close',()=>{deviceVersion++;});
+
+alertEl('save').onclick = async () => {
   const categories = Array.from(alertEl('cats').querySelectorAll(':checked'), b => b.value);
   if (!categories.length) {
     alertEl('result').textContent = 'Izvēlies vismaz vienu kategoriju.';
@@ -2285,15 +2409,33 @@ alertEl('save').onclick = () => {
     return !row || matchesAlert(row,prefs);
   });
   prefs.seen = [...new Set([...(readAlerts()?.seen || []), ...visasHalturas.filter(h => matchesAlert(h,prefs)).map(h => String(h.id))])];
+  const key = alertKey();
   try {
-    localStorage.setItem(alertKey(),JSON.stringify(prefs));
+    if (hasDevice()) {
+      if (deviceBusy) return;
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      const sub = await reg?.pushManager.getSubscription();
+      if (key !== alertKey()) return;
+      if (sub) await pushApi('save',sub,prefs);
+      else localStorage.removeItem(deviceOwner);
+      if (key !== alertKey()) return;
+    }
+    localStorage.setItem(key,JSON.stringify(prefs));
     showAlerts();
+    prepareDevice();
     alertEl('result').textContent = 'Paziņojumi ieslēgti. Iestatījumi saglabāti.';
-  } catch { alertEl('result').textContent = 'Pārlūks neļauj saglabāt iestatījumus.'; }
+  } catch { alertEl('result').textContent = 'Neizdevās saglabāt iestatījumus. Pārbaudi savienojumu un mēģini vēlreiz.'; }
 };
-alertEl('off').onclick = () => {
+alertEl('off').onclick = async () => {
+  const key = alertKey();
+  try { await stopDevice(); } catch {
+    alertEl('result').textContent = 'Neizdevās apturēt ierīces paziņojumus. Mēģini vēlreiz.';
+    return;
+  }
+  if (key !== alertKey()) return;
   localStorage.removeItem(alertKey());
   showAlerts();
+  prepareDevice();
   alertEl('result').textContent = 'Paziņojumi izslēgti.';
 };
 function checkAlerts(rows) {
@@ -2341,6 +2483,7 @@ document.getElementById('btn-mani').addEventListener('click', function () {
   showAlerts();
   alertsPanel.open = !!alertEl('inbox').querySelector('button');
   maniLogs.showModal();
+  if (alertsPanel.open) prepareDevice();
   showPoint();
   ieladetManus();
 });

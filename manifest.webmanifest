@@ -1,0 +1,11 @@
+{
+  "name": "Naudmeklis",
+  "short_name": "Naudmeklis",
+  "lang": "lv",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#3c1955",
+  "background_color": "#faf7fb",
+  "icons": [{"src":"/naudmeklislogobezteksta.png","sizes":"1024x1024","type":"image/png"}]
+}

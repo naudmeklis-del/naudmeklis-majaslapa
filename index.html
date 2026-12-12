@@ -305,6 +305,15 @@
   .nm-views:not(:empty) { display:block; font-size:14px; color:var(--sekundars); margin-bottom:10px; }
   #nm-alerts [hidden],#nm-share-dialog [hidden] { display:none; }
 </style>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/naudmeklislogobezteksta.png">
+  <meta name="theme-color" content="#3c1955">
+  <style>
+    #nm-push { padding:15px; margin-top:16px; border:1px solid var(--linija); border-radius:14px; background:var(--virsma); line-height:1.45; }
+    #nm-push p { margin:8px 0 12px; }
+    #nm-push a { color:inherit; }
+    #nm-push-status { color:var(--sekundars); }
+  </style>
 </head>
 
 <body>
@@ -649,6 +658,14 @@
       <button type="button" id="nm-off" hidden>Izslēgt</button>
     </div>
     <output id="nm-result" role="status"></output>
+    <section id="nm-push" aria-labelledby="nm-push-title">
+      <strong id="nm-push-title">Paziņojumi šajā ierīcē</strong>
+      <p>Saņem ziņu arī tad, kad Naudmeklis ir aizvērts. Izmantosim pēdējās saglabātās kategorijas un attālumu.</p>
+      <p>Ieslēdzot šo iespēju, piekrīti, ka serverī glabāsim ierīces abonementu, kategorijas, rādiusu un izvēlēto punktu, ja tāds ir. <a href="privatuma-politika.html#push" target="_blank" rel="noopener">Plašāk</a></p>
+      <button type="button" id="nm-device" hidden>Ieslēgt ierīcē</button>
+      <output id="nm-push-status" role="status"></output>
+    </section>
+
   </details>
   <div class="profils-tabi" role="group" aria-label="Profila sadaļas">
     <button type="button" class="profils-tab aktivs" id="tab-sludinajumi" aria-pressed="true" aria-controls="panelis-sludinajumi">Mani sludinājumi <span id="profils-skaits"></span></button>
@@ -748,7 +765,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=vietas-1212g"></script>
+<script src="app.js?v=push-1212h"></script>
 
 <script>
 (() => {
