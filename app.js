@@ -608,15 +608,21 @@ async function sakumtIevietosanasMaksu(id, poga) {
     return false;
   }
 
-  var piekrita = await apstiprinatMaksajumu({
+  if (!(await apstiprinatIevietosanu())) return false;
+  return atvertIevietosanasApmaksu(id, poga);
+}
+
+function apstiprinatIevietosanu() {
+  return apstiprinatMaksajumu({
     virsraksts: 'Publicē sludinājumu',
     cena: IEVIETOSANAS_CENA,
     ilgums: 'Vienreizējs maksājums par vienu sludinājumu',
     apraksts: 'Pēc apmaksas tavs sludinājums tiks publicēts kartē un būs redzams līdz derīguma termiņa beigām ' +
       '(to redzēsi sadaļā "Mans profils").'
   });
-  if (!piekrita) return false;
+}
 
+async function atvertIevietosanasApmaksu(id, poga) {
   var tekstsPirms = poga ? poga.textContent : '';
   if (poga) {
     poga.disabled = true;
@@ -1429,7 +1435,7 @@ karte.on('click', function (e) {
   } else {
     hZinojums.textContent = '';
     document.getElementById('h-noteikumi').checked = false;
-    document.getElementById('btn-saglabat').disabled = true;
+    document.getElementById('btn-saglabat').disabled = saglabaHalturu;
     halturaLogs.showModal();
   }
 });
@@ -1440,12 +1446,16 @@ document.getElementById('btn-atcelt').addEventListener('click', function () {
 });
 
 var saglabaHalturu = false;
+function halturasKluda(teksts) {
+  hZinojums.textContent = teksts;
+  hZinojums.scrollIntoView({ block: 'nearest' });
+}
 document.getElementById('h-noteikumi').addEventListener('change', function () {
-  document.getElementById('btn-saglabat').disabled = saglabaHalturu || !this.checked;
+  hZinojums.textContent = '';
 });
 document.getElementById('btn-saglabat').addEventListener('click', async function () {
   if (!document.getElementById('h-noteikumi').checked) {
-    hZinojums.textContent = 'Lai publicētu sludinājumu, apstiprini noteikumus.';
+    halturasKluda('Lai publicētu sludinājumu, apstiprini noteikumus.');
     return;
   }
   var nosaukums = document.getElementById('h-nosaukums').value.trim();
@@ -1455,25 +1465,30 @@ document.getElementById('btn-saglabat').addEventListener('click', async function
   var apraksts = document.getElementById('h-apraksts').value.trim();
 
   if (nosaukums === '') {
-    hZinojums.textContent = 'Ieraksti nosaukumu.';
+    halturasKluda('Ieraksti nosaukumu.');
     return;
   }
   if (kontakti === '') {
-    hZinojums.textContent = 'Ieraksti kontaktinformāciju (tālruni vai e-pastu).';
+    halturasKluda('Ieraksti kontaktinformāciju (tālruni vai e-pastu).');
     return;
   }
   if (!kontaktaVeids(kontakti)) {
-    hZinojums.textContent = KONTAKTU_KLUDA;
+    halturasKluda(KONTAKTU_KLUDA);
     return;
   }
 
   if (saglabaHalturu) return;
   saglabaHalturu = true;
-  this.disabled = true;
+  var sakumaTeksts = this.textContent;
+  hZinojums.textContent = '';
   try {
+    if (!(await apstiprinatIevietosanu())) return;
+    this.disabled = true;
+    this.textContent = 'Saglabā sludinājumu…';
+    document.getElementById('btn-atcelt').disabled = true;
     var sesija = await sb.auth.getSession();
     if (!sesija.data.session) {
-      hZinojums.textContent = 'Lai publicētu sludinājumu, pieslēdzies vēlreiz.';
+      halturasKluda('Lai publicētu sludinājumu, pieslēdzies vēlreiz.');
       return;
     }
     var lietotajs = sesija.data.session.user;
@@ -1490,7 +1505,7 @@ document.getElementById('btn-saglabat').addEventListener('click', async function
     }).select('id').single();
 
     if (rezultats.error) {
-      hZinojums.textContent = latviskaKluda(rezultats.error);
+      halturasKluda(latviskaKluda(rezultats.error));
       return;
     }
 
@@ -1502,15 +1517,18 @@ document.getElementById('btn-saglabat').addEventListener('click', async function
     document.getElementById('h-apraksts').value = '';
     halturaLogs.close();
     var id = rezultats.data && rezultats.data.id;
-    if (!id || !(await sakumtIevietosanasMaksu(id, null))) {
+    paradiPazinojumu('Atver maksājuma lapu…', 10000);
+    if (!id || !(await atvertIevietosanasApmaksu(id, null))) {
       paradiPazinojumu('Sludinājums saglabāts kā melnraksts. Apmaksu vari turpināt sadaļā “Mans profils”.', 6000);
     }
   } catch (kluda) {
-    if (halturaLogs.open) hZinojums.textContent = latviskaKluda(kluda);
+    if (halturaLogs.open) halturasKluda(latviskaKluda(kluda));
     else paradiPazinojumu('Pārbaudi melnrakstu sadaļā “Mans profils”, lai turpinātu apmaksu.', 6000);
   } finally {
     saglabaHalturu = false;
-    this.disabled = !document.getElementById('h-noteikumi').checked;
+    this.disabled = false;
+    this.textContent = sakumaTeksts;
+    document.getElementById('btn-atcelt').disabled = false;
   }
 });
 
